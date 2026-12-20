@@ -166,9 +166,7 @@ struct OverviewInfo {
         if phase != "idle" {
             (shieldSymbol, shieldTone) = ("stopwatch.fill", .accent)
             headline = Styled("Measuring")
-            // The helper reports what's left of the whole test; the allowed phase ends one phase length earlier.
-            let remaining = Int64(st.abtest?.remaining ?? 0)
-            let phaseLeft = phase == "allow" ? max(0, remaining - Int64(st.abtest?.seconds ?? 0)) : remaining
+            let phaseLeft = st.abtest?.phaseRemaining ?? 0
             subline = "A/B test running: AWDL is \(phase == "allow" ? "allowed" : "blocked") for this phase, \(Fmt.duration(phaseLeft)) left."
         } else if guardOn && !up {
             (shieldSymbol, shieldTone) = ("checkmark.shield.fill", .green)
@@ -288,7 +286,9 @@ struct PingSavedControls {
             let total = 2.0 * (status?.abtest?.seconds ?? 0)
             let left = status?.abtest?.remaining ?? 0
             progress = total > 0 ? (total - left) / total : 0
-            phase = "\(phaseName == "allow" ? "Phase 1 of 2: AWDL allowed" : "Phase 2 of 2: AWDL blocked") · \(Fmt.duration(Int64(left))) left"
+            // Same time left as Overview: this phase's. The progress bar covers the whole test.
+            phase = "\(phaseName == "allow" ? "Phase 1 of 2: AWDL allowed" : "Phase 2 of 2: AWDL blocked") · "
+                + "\(Fmt.duration(status?.abtest?.phaseRemaining ?? 0)) left"
         } else {
             phase = online ? "" : "Helper offline"
         }

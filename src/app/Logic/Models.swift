@@ -28,8 +28,14 @@ struct DaemonStatus: Decodable {
 
     struct ABTest: Decodable {
         var phase: String?
-        var remaining: Double?
+        var remaining: Double?  // the whole test's time left
         var seconds: Double?
+
+        // Time left in the current phase: the allowed phase ends one phase length before the test.
+        var phaseRemaining: Int64 {
+            let left = Int64(remaining ?? 0)
+            return phase == "allow" ? Swift.max(0, left - Int64(seconds ?? 0)) : left
+        }
     }
 
     var version: String?
