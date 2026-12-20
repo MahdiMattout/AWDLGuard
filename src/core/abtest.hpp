@@ -37,7 +37,8 @@ public:
     void add_sample(double rtt_ms);  // counted toward the current phase
 
     // Moves Allow -> Block -> Idle as time passes; returns the result once,
-    // when the Block phase ends.
+    // when the Block phase ends, unless a phase got no samples (say the Mac
+    // slept through it): then the test just ends, with no result.
     std::optional<AbResult> tick(clock::time_point now, std::time_t wall_now);
 
 private:

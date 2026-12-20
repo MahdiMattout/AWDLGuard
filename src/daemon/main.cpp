@@ -289,7 +289,7 @@ void Daemon::ping_loop() {
         }
 
         const double rtt = pinger.has_target() ? pinger.ping_once(1000) : -1.0;
-        bool now_blocking = false;
+        bool now_blocking = false, test_ended = false;
         std::optional<awdl::AbResult> result;
         {
             std::lock_guard lk(m_);
@@ -303,6 +303,7 @@ void Daemon::ping_loop() {
             const auto before = ab_.phase();
             result = ab_.tick(steady::now(), std::time(nullptr));
             now_blocking = before == awdl::AbTest::Phase::Allow && ab_.phase() == awdl::AbTest::Phase::Block;
+            test_ended = before != awdl::AbTest::Phase::Idle && ab_.phase() == awdl::AbTest::Phase::Idle;
             if (result) {
                 ab_results_.push_back(*result);
                 while (ab_results_.size() > kMaxAbResults) ab_results_.pop_front();
@@ -319,8 +320,10 @@ void Daemon::ping_loop() {
                           result->allow.spikes, result->block.spikes);
             log(msg);
             save_ab_results();
-            restore_user_setting("A/B test finished");
+        } else if (test_ended) {
+            log("A/B test discarded: a phase got no pings (the Mac may have slept)");
         }
+        if (test_ended) restore_user_setting("A/B test finished");
         const auto next = t0 + 1s;
         while (g_running && steady::now() < next) std::this_thread::sleep_for(100ms);
     }

@@ -36,6 +36,10 @@ void AbTest::add_sample(double rtt_ms) {
 std::optional<AbResult> AbTest::tick(clock::time_point now, std::time_t wall_now) {
     if (phase_ == Phase::Allow && now >= started_ + std::chrono::seconds(seconds_)) phase_ = Phase::Block;
     if (phase_ != Phase::Block || now < started_ + std::chrono::seconds(2 * seconds_)) return std::nullopt;
+    if (allow_.empty() || block_.empty()) {  // e.g. the Mac slept through a phase: nothing to compare
+        cancel();
+        return std::nullopt;
+    }
 
     AbResult r;
     r.when = wall_now;

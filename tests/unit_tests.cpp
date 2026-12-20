@@ -397,6 +397,26 @@ TEST(abtest_runs_allow_then_block_then_reports) {
     CHECK(r->allow.avg > r->block.avg);
 }
 
+// Issue #29: after sleep, one late tick finds both phases over; the blocked
+// phase never ran, so there is nothing to compare and no result is saved.
+TEST(abtest_with_an_empty_phase_gives_no_result) {
+    using clock = std::chrono::steady_clock;
+    using std::chrono::seconds;
+    awdl::AbTest ab;
+    const auto t0 = clock::now();
+    REQUIRE(ab.start(t0, 10));
+    for (double v : {20.0, 21.0, 22.0}) ab.add_sample(v);  // AWDL allowed, then the Mac sleeps
+    CHECK(!ab.tick(t0 + seconds(3600), 0).has_value());
+    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
+
+    REQUIRE(ab.start(t0, 10));  // no pings at all while allowed
+    CHECK(!ab.tick(t0 + seconds(10), 0).has_value());
+    CHECK(ab.phase() == awdl::AbTest::Phase::Block);
+    ab.add_sample(20.0);
+    CHECK(!ab.tick(t0 + seconds(20), 0).has_value());
+    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
+}
+
 TEST(abtest_rejects_bad_durations_and_can_cancel) {
     awdl::AbTest ab;
     const auto t0 = std::chrono::steady_clock::now();
