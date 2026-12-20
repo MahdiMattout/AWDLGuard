@@ -80,6 +80,30 @@ struct SectionTitle: View {
 }
 
 // The tabs' layout: standard margins, 14 pt between sections.
+// The notice shown when the helper is missing, stopped, outdated or can't be
+// installed yet, with the button that fixes it. Used by the popover and the dashboard.
+struct HelperBannerView: View {
+    let banner: HelperBanner
+    let action: () -> Void
+    var isDefault = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(banner.text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+            if let button = banner.button {
+                if isDefault {
+                    Button(button, action: action).keyboardShortcut(.defaultAction)
+                } else {
+                    Button(button, action: action)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .systemOrange).opacity(0.15)))
+    }
+}
+
 struct TabPage<Content: View>: View {
     @ViewBuilder var content: Content
 

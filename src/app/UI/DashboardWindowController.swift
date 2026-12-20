@@ -11,7 +11,7 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate, NST
     private var netTimer: Timer?
     private var selection: AnyCancellable?
 
-    init(model: AppModel) {
+    init(model: AppModel, installHelper: @escaping () -> Void) {
         self.model = model
         switcher = NSSegmentedControl(labels: DashboardTab.allCases.map(\.title), trackingMode: .selectOne,
                                       target: nil, action: nil)
@@ -26,7 +26,7 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate, NST
         switcher.segmentDistribution = .fillEqually
         selection = model.$selectedTab.sink { [weak self] tab in self?.switcher.selectedSegment = tab.rawValue }
 
-        let host = NSHostingController(rootView: DashboardView().environmentObject(model))
+        let host = NSHostingController(rootView: DashboardView(installHelper: installHelper).environmentObject(model))
         host.sizingOptions = []  // the window sets the size; the tabs stretch to fill it
         window.title = "AWDLGuard"
         window.isReleasedWhenClosed = false
@@ -110,15 +110,23 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate, NST
 
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
+    let installHelper: () -> Void
 
     var body: some View {
-        Group {
-            switch model.selectedTab {
-            case .overview: OverviewTab()
-            case .latency: LatencyTab()
-            case .pingSaved: PingSavedTab()
-            case .apps: AppsTab()
-            case .activity: ActivityTab()
+        VStack(spacing: 0) {
+            // Same notice as the popover, so the window explains missing data and disabled controls.
+            if let banner = model.helperBanner {
+                HelperBannerView(banner: banner, action: installHelper, isDefault: false)
+                    .padding([.horizontal, .top], 20)
+            }
+            Group {
+                switch model.selectedTab {
+                case .overview: OverviewTab()
+                case .latency: LatencyTab()
+                case .pingSaved: PingSavedTab()
+                case .apps: AppsTab()
+                case .activity: ActivityTab()
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

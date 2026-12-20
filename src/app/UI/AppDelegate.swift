@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func showDashboard(_ sender: Any?) {
         popover.performClose(nil)
-        if dashboard == nil { dashboard = DashboardWindowController(model: model) }
+        if dashboard == nil { dashboard = DashboardWindowController(model: model, installHelper: { [weak self] in self?.installHelper() }) }
         dashboard?.present()
         model.poll()
     }
