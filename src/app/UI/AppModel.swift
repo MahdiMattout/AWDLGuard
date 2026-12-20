@@ -25,7 +25,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var netRows: [NetDisplayRow] = []
     @Published private(set) var netEmptyText = "Measuring…"
     @Published private(set) var loginItemEnabled = false
-    @Published private(set) var panelNotice: String?  // e.g. an Open at login failure, until the next update
+    @Published private(set) var panelNotice: String?  // e.g. an Open at login failure, until the next try
+    private var notices = Notices()
     @Published var selectedTab: DashboardTab = .overview {
         didSet { if selectedTab == .apps { sampleNetUsage() } }
     }
@@ -72,7 +73,10 @@ final class AppModel: ObservableObject {
     func send(_ command: String) {
         ipc.async {
             let st = Core.request(command).flatMap { Reply.decode(DaemonStatus.self, from: $0) }
-            DispatchQueue.main.async { self.apply(st) }
+            DispatchQueue.main.async {
+                self.notices.replied(to: st)
+                self.apply(st)
+            }
         }
     }
 
@@ -86,8 +90,7 @@ final class AppModel: ObservableObject {
     }
 
     private func apply(_ st: DaemonStatus?) {
-        status = st
-        panelNotice = nil
+        status = notices.applied(to: st)
         helperState = Core.helperState(reachable: st != nil, daemonVersion: st?.version ?? "",
                                        appVersion: Self.appVersion,
                                        plistInstalled: FileManager.default.fileExists(atPath: Self.launchdPlist))
@@ -168,9 +171,11 @@ final class AppModel: ObservableObject {
     func setLoginItem(_ on: Bool) {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            notices.loginChanged(error: nil)
         } catch {
-            panelNotice = "Open at login: \(error.localizedDescription)"
+            notices.loginChanged(error: "Open at login: \(error.localizedDescription)")
         }
+        panelNotice = notices.app
         refreshLoginItem()
     }
 }

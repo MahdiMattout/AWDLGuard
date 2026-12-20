@@ -286,4 +286,33 @@ func registerRegressionTests(_ t: Tests) {
         t.expect(PingSavedControls(status: current).runEnabled, true)
         t.expect(PingSavedControls(status: current).phase, "")
     }
+
+    t.add("issue_16_errors_stay_until_the_next_try") {
+        let polled = status(oldHelper)  // a once-a-second STATUS: no command_error
+        let badTarget = status(oldHelper.replacingOccurrences(of: "\"command_error\": \"\"",
+                                                              with: "\"command_error\": \"invalid host name\""))
+        var notices = Notices()
+        notices.replied(to: badTarget)
+        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
+        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
+        let withTests = { (error: String) in status(oldHelper.replacingOccurrences(of: "\"command_error\": \"\"",
+            with: "\"command_error\": \"\(error)\", \"abtest\": {\"phase\": \"allow\", \"remaining\": 50, \"seconds\": 30}")) }
+        var abNotices = Notices()
+        abNotices.replied(to: withTests("a test is already running"))
+        t.expect(PingSavedControls(status: abNotices.applied(to: withTests(""))).phase, "a test is already running")
+        t.check(notices.applied(to: nil) == nil, "an offline helper has no status")
+
+        notices.replied(to: polled)  // the next command succeeded
+        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, nil)
+
+        notices.replied(to: nil)  // no reply at all: nothing to keep
+        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, nil)
+
+        // Open at login errors come from the app, not the helper, and stay until the next try.
+        notices.loginChanged(error: "Open at login: Operation not permitted")
+        notices.replied(to: polled)
+        t.expect(notices.app, "Open at login: Operation not permitted")
+        notices.loginChanged(error: nil)
+        t.expect(notices.app, nil)
+    }
 }
