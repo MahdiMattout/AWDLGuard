@@ -2,8 +2,10 @@
 // menu bar app over a Unix socket.
 
 #include "awdl.hpp"
+#include "config.hpp"
 #include "ipc.hpp"
 #include "pinger.hpp"
+#include "stats.hpp"
 
 #include <net/if.h>
 #include <poll.h>
@@ -50,27 +52,8 @@ void log(const std::string& msg) {
     std::cerr << std::put_time(&tm, "%Y-%m-%d %H:%M:%S") << " awdlguardd: " << msg << std::endl;
 }
 
-std::string json_escape(const std::string& s) {
-    std::string out;
-    for (const char c : s) {
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            default:
-                if (static_cast<unsigned char>(c) < 0x20) continue;
-                out += c;
-        }
-    }
-    return out;
-}
-
-bool valid_host(const std::string& h) {
-    if (h.empty() || h.size() > 253) return false;
-    return std::all_of(h.begin(), h.end(), [](char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-';
-    });
-}
+using awdl::json_escape;
+using awdl::valid_host;
 
 struct Options {
     std::string socket = ipc::kDefaultSocketPath;
@@ -105,14 +88,9 @@ private:
 
 void Daemon::load_config() {
     std::ifstream in(opt_.config);
-    std::string line;
-    while (std::getline(in, line)) {
-        const auto eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        const std::string key = line.substr(0, eq), val = line.substr(eq + 1);
-        if (key == "guard") guard_ = (val == "1");
-        else if (key == "target" && valid_host(val)) target_ = val;
-    }
+    const awdl::Config c = awdl::parse_config(in, {guard_, target_});
+    guard_ = c.guard;
+    target_ = c.target;
 }
 
 void Daemon::save_config() {
@@ -120,7 +98,7 @@ void Daemon::save_config() {
     std::filesystem::create_directories(std::filesystem::path(opt_.config).parent_path(), ec);
     std::ofstream out(opt_.config, std::ios::trunc);
     std::lock_guard lk(m_);
-    out << "guard=" << (guard_ ? 1 : 0) << "\n" << "target=" << target_ << "\n";
+    out << awdl::serialize_config({guard_, target_});
     if (!out) log("could not write config " + opt_.config);
 }
 
@@ -205,24 +183,7 @@ std::string Daemon::status_json(const std::string& command_error) {
     const int up = awdl::is_up(awdl::kInterface);
     std::lock_guard lk(m_);
 
-    // Stats over the last kStatsWindow samples.
-    const size_t n = std::min(samples_.size(), kStatsWindow);
-    double sum = 0, mn = -1, mx = -1, jitter_sum = 0, prev = -1, last = -1;
-    size_t ok = 0, lost = 0, jitter_n = 0;
-    for (size_t i = samples_.size() - n; i < samples_.size(); ++i) {
-        const double v = samples_[i];
-        if (v < 0) { ++lost; prev = -1; continue; }
-        ++ok;
-        sum += v;
-        mn = (mn < 0) ? v : std::min(mn, v);
-        mx = std::max(mx, v);
-        if (prev >= 0) { jitter_sum += std::fabs(v - prev); ++jitter_n; }
-        prev = v;
-    }
-    if (!samples_.empty()) last = samples_.back();
-    const double avg = ok ? sum / ok : -1;
-    const double jitter = jitter_n ? jitter_sum / jitter_n : -1;
-    const double loss = n ? 100.0 * lost / n : -1;
+    const awdl::LatencyStats s = awdl::compute_stats(samples_, kStatsWindow);
 
     std::ostringstream o;
     o << std::fixed << std::setprecision(2);
@@ -235,8 +196,8 @@ std::string Daemon::status_json(const std::string& command_error) {
       << ",\"target\":\"" << json_escape(target_) << "\""
       << ",\"error\":\"" << json_escape(last_error_) << "\""
       << ",\"command_error\":\"" << json_escape(command_error) << "\""
-      << ",\"stats\":{\"last\":" << last << ",\"avg\":" << avg << ",\"min\":" << mn << ",\"max\":" << mx
-      << ",\"jitter\":" << jitter << ",\"loss\":" << loss << "}"
+      << ",\"stats\":{\"last\":" << s.last << ",\"avg\":" << s.avg << ",\"min\":" << s.min << ",\"max\":" << s.max
+      << ",\"jitter\":" << s.jitter << ",\"loss\":" << s.loss << "}"
       << ",\"samples\":[";
     const size_t start = samples_.size() > kReportSamples ? samples_.size() - kReportSamples : 0;
     for (size_t i = start; i < samples_.size(); ++i) {

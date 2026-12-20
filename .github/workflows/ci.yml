@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test (macOS arm64)
+    runs-on: macos-15  # Apple silicon runner
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          cmake --version
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Check binaries are native arm64
+        run: |
+          for f in build/awdlguardd build/AWDLGuard.app/Contents/MacOS/AWDLGuard; do
+            archs="$(lipo -archs "$f")"
+            echo "$f: $archs"
+            if [ "$archs" != "arm64" ]; then
+              echo "::error file=$f::expected arm64, got $archs"
+              exit 1
+            fi
+          done
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -V
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent build/AWDLGuard.app dist/AWDLGuard.app.zip
+          cp build/awdlguardd dist/
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: AWDLGuard-${{ github.sha }}
+          path: dist/
+          retention-days: 14
