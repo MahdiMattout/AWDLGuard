@@ -37,7 +37,8 @@ jobs:
 
       - name: Check binaries are native arm64
         run: |
-          for f in build/awdlguardd build/AWDLGuard.app/Contents/MacOS/AWDLGuard; do
+          for f in build/awdlguardd build/AWDLGuard.app/Contents/MacOS/AWDLGuard \
+                   build/AWDLGuard.app/Contents/Resources/helper/awdlguardd; do
             archs="$(lipo -archs "$f")"
             echo "$f: $archs"
             if [ "$archs" != "arm64" ]; then
@@ -49,15 +50,13 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -V
 
-      - name: Package
-        run: |
-          mkdir -p dist
-          ditto -c -k --keepParent build/AWDLGuard.app dist/AWDLGuard.app.zip
-          cp build/awdlguardd dist/
+      - name: Build disk image
+        run: cmake --build build --target dmg
 
-      - name: Upload build
+      - name: Upload disk image
         uses: actions/upload-artifact@v4
         with:
           name: AWDLGuard-${{ github.sha }}
-          path: dist/
+          path: build/AWDLGuard-*.dmg
+          if-no-files-found: error
           retention-days: 14

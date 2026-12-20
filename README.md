@@ -25,7 +25,27 @@ Needs Xcode command line tools and CMake. macOS 13+.
 cmake -S . -B build && cmake --build build
 ```
 
-## Install / uninstall
+## Install
+
+1. Build the disk image (or download `AWDLGuard-<version>.dmg` from a CI run's artifacts):
+   ```bash
+   cmake --build build --target dmg
+   ```
+2. Open `build/AWDLGuard-<version>.dmg` and drag **AWDLGuard** into **Applications**.
+3. Open AWDLGuard from Applications. It offers to **Install Helper**; enter your admin
+   password. The helper (the daemon) starts right away and at every boot.
+4. Tick **Open at login** in the menu bar dashboard.
+
+The app carries its own copy of the daemon in `Contents/Resources/helper`. When you
+install a newer app, it sees that the running helper's version doesn't match and offers
+**Update Helper**. **⋯ → Uninstall Helper…** removes the daemon and its settings and turns
+AWDL back on; then drag the app to the Trash.
+
+The app is ad-hoc signed, not notarized. A DMG copied from another Mac or downloaded from
+CI is quarantined: the first time, right-click AWDLGuard → **Open**, or allow it under
+System Settings → Privacy & Security.
+
+Developer shortcut from a local build (same bundled scripts, no DMG):
 
 ```bash
 sudo ./scripts/install.sh
@@ -35,9 +55,6 @@ sudo ./scripts/install.sh
 sudo ./scripts/uninstall.sh
 ```
 
-Enable "Open at login" from the dashboard to start the menu bar app with your session.
-The daemon starts at boot on its own.
-
 ## Handy commands
 
 ```bash
@@ -46,6 +63,7 @@ echo STATUS | nc -U /var/run/awdlguard.sock  # raw daemon status JSON
 ```
 
 Protocol (one line in, one JSON line out): `STATUS`, `GUARD ON`, `GUARD OFF`, `TARGET <host>`.
+`STATUS` includes the daemon `version`; `awdlguardd --version` prints it.
 
 ## Tests and CI
 
@@ -56,10 +74,13 @@ ctest --test-dir build --output-on-failure
 - `tests/unit_tests.cpp`: the C++ core (config, stats, interface control, pinger, IPC).
 - `tests/daemon_tests.cpp`: runs the real `awdlguardd` on a temp socket and config and
   drives it through the socket protocol.
+- `tests/helper_scripts_test.sh`: checks the helper bundled in the app and runs its
+  install/uninstall scripts against a temp prefix.
+- `tests/dmg_test.sh`: builds the DMG, mounts it and checks its contents.
 
 None of it needs root or internet access. Actually taking `awdl0` down needs root, so it
 is only checked by hand. GitHub Actions (`.github/workflows/ci.yml`) builds, checks that
-the binaries are arm64, runs the tests and uploads the app on every PR and push to `main`.
+the binaries are arm64, runs the tests and uploads the DMG on every PR and push to `main`.
 
 Changes go through the `change-workflow` skill: branch, test first, full suite green, PR.
 
