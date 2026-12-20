@@ -76,6 +76,13 @@ func registerFormatTests(_ t: Tests) {
         t.expect(Fmt.rate(0.5), "—"); t.expect(Fmt.rate(1), "1 B/s"); t.expect(Fmt.rate(999), "999 B/s")
         t.expect(Fmt.rate(1000), "1.0 KB/s"); t.expect(Fmt.rate(1_000_000), "1.0 MB/s")
     }
+    t.add("issue_31_numbers_dont_round_past_their_unit") {
+        t.expect(Fmt.ago(59.6), "59s ago"); t.expect(Fmt.ago(90), "1m ago"); t.expect(Fmt.ago(3599), "59m ago")
+        t.expect(Fmt.ago(86399), "23h ago"); t.expect(Fmt.ago(.nan), "0s ago")
+        t.expect(Fmt.ms(9.96), "10 ms"); t.expect(Fmt.ms(9.949), "9.9 ms")
+        t.expect(Fmt.saved(0.5), "1 ms less"); t.expect(Fmt.saved(-0.5), "1 ms more")
+        t.expect(Fmt.rate(999.6), "1.0 KB/s"); t.expect(Fmt.rate(999_960), "1.0 MB/s")
+    }
     t.add("clock_shows_time_only_today") {
         let now = Date().timeIntervalSince1970
         t.check(!Fmt.clock(now).isEmpty, "clock is empty")
