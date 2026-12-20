@@ -93,6 +93,14 @@ set(MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
 set(MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
 configure_file(resources/Info.plist.in ${CMAKE_BINARY_DIR}/Info.plist)
 
+# App icon: every size, from the 1024 px master (designed with Recraft).
+set(APP_ICON ${CMAKE_BINARY_DIR}/AppIcon.icns)
+add_custom_command(OUTPUT ${APP_ICON}
+  COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/make-icns.sh ${CMAKE_SOURCE_DIR}/resources/AppIcon.png ${APP_ICON}
+  DEPENDS ${CMAKE_SOURCE_DIR}/resources/AppIcon.png ${CMAKE_SOURCE_DIR}/scripts/make-icns.sh
+  COMMENT "Building AppIcon.icns"
+  VERBATIM)
+
 # Embed the daemon, its launchd job and the install scripts in the app (the app
 # installs the helper itself), then ad-hoc sign the helper and the bundle.
 set(HELPER_DIR ${APP_BUNDLE}/Contents/Resources/helper)
@@ -107,6 +115,7 @@ add_custom_command(OUTPUT ${HELPER_STAMP}
   COMMAND ${CMAKE_COMMAND} -E make_directory ${APP_BUNDLE}/Contents/MacOS ${HELPER_DIR}
   COMMAND install -m 755 ${APP_BINARY} ${APP_BUNDLE}/Contents/MacOS/AWDLGuard
   COMMAND install -m 644 ${CMAKE_BINARY_DIR}/Info.plist ${APP_BUNDLE}/Contents/Info.plist
+  COMMAND install -m 644 ${APP_ICON} ${APP_BUNDLE}/Contents/Resources/AppIcon.icns
   COMMAND install -m 755 $<TARGET_FILE:awdlguardd> ${HELPER_DIR}/awdlguardd
   COMMAND install -m 644 ${CMAKE_SOURCE_DIR}/launchd/local.awdlguard.daemon.plist ${HELPER_DIR}/
   COMMAND install -m 755 ${CMAKE_SOURCE_DIR}/scripts/helper/install-helper.sh
@@ -114,7 +123,7 @@ add_custom_command(OUTPUT ${HELPER_STAMP}
   COMMAND codesign --force --sign - --timestamp=none ${HELPER_DIR}/awdlguardd
   COMMAND codesign --force --sign - --timestamp=none ${APP_BUNDLE}
   COMMAND ${CMAKE_COMMAND} -E touch ${HELPER_STAMP}
-  DEPENDS AWDLGuard ${APP_BINARY} ${CMAKE_BINARY_DIR}/Info.plist awdlguardd ${HELPER_FILES}
+  DEPENDS AWDLGuard ${APP_BINARY} ${CMAKE_BINARY_DIR}/Info.plist ${APP_ICON} awdlguardd ${HELPER_FILES}
   COMMENT "Assembling AWDLGuard.app with its helper and signing it"
   VERBATIM)
 add_custom_target(app_bundle ALL DEPENDS ${HELPER_STAMP})
@@ -157,6 +166,9 @@ if(AWDLGUARD_BUILD_TESTS)
   add_test(NAME helper_scripts
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/helper_scripts_test.sh ${APP_BUNDLE})
   set_tests_properties(helper_scripts PROPERTIES TIMEOUT 60)
+
+  add_test(NAME app_icon COMMAND bash ${CMAKE_SOURCE_DIR}/tests/app_icon_test.sh ${APP_BUNDLE})
+  set_tests_properties(app_icon PROPERTIES TIMEOUT 60)
 
   add_test(NAME dmg
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/dmg_test.sh ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh ${APP_BUNDLE})
