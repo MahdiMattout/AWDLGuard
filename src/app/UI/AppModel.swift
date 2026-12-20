@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
     static let slowEvery = 5  // HISTORY / EVENTS / GAMES every 5th status update while the window is open
 
     @Published private(set) var status: DaemonStatus?
+    @Published private(set) var pingSavedStatus: DaemonStatus?  // status with only the A/B test's errors
     @Published private(set) var helperState: HelperState = .notInstalled
     @Published private(set) var history: HistoryReply?
     @Published private(set) var events: EventsReply?
@@ -74,7 +75,7 @@ final class AppModel: ObservableObject {
         ipc.async {
             let st = Core.request(command).flatMap { Reply.decode(DaemonStatus.self, from: $0) }
             DispatchQueue.main.async {
-                self.notices.replied(to: st)
+                self.notices.replied(to: st, command: command)
                 self.apply(st)
             }
         }
@@ -91,6 +92,7 @@ final class AppModel: ObservableObject {
 
     private func apply(_ st: DaemonStatus?) {
         status = notices.applied(to: st)
+        pingSavedStatus = notices.applied(to: st, onlyFrom: "ABTEST")
         helperState = Core.helperState(reachable: st != nil, daemonVersion: st?.version ?? "",
                                        appVersion: Self.appVersion,
                                        plistInstalled: FileManager.default.fileExists(atPath: Self.launchdPlist))

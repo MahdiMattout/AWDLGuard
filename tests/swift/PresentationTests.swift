@@ -379,4 +379,19 @@ func registerRegressionTests(_ t: Tests) {
         t.expect(watcher.ended(phase: nil), false)  // the helper went away mid-test: no result to fetch
         t.expect(watcher.ended(phase: "idle"), false)
     }
+
+    t.add("issue_42_ping_saved_shows_only_ab_test_errors") {
+        let idle: [String: Any] = ["version": "0.4.0", "abtest": ["phase": "idle", "remaining": 0, "seconds": 0]]
+        let polled = status(idle)
+        var notices = Notices()
+        notices.replied(to: status(idle.merging(["command_error": "invalid host name"]) { $1 }), command: "TARGET bad host")
+        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
+        t.expect(PingSavedControls(status: notices.applied(to: polled, onlyFrom: "ABTEST")).phase, "")
+
+        notices.replied(to: status(idle.merging(["command_error": "test length must be 2-300 seconds"]) { $1 }),
+                        command: "ABTEST START 1")
+        t.expect(PingSavedControls(status: notices.applied(to: polled, onlyFrom: "ABTEST")).phase,
+                 "test length must be 2-300 seconds")
+        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "test length must be 2-300 seconds")
+    }
 }
