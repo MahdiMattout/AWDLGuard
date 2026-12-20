@@ -129,8 +129,10 @@ struct OverviewInfo {
         if phase != "idle" {
             (shieldSymbol, shieldTone) = ("stopwatch.fill", .accent)
             headline = Styled("Measuring")
+            // The helper reports what's left of the whole test; the allowed phase ends one phase length earlier.
             let remaining = Int64(st.abtest?.remaining ?? 0)
-            subline = "A/B test running: AWDL is \(phase == "allow" ? "allowed" : "blocked") for this phase, \(Fmt.duration(remaining)) left."
+            let phaseLeft = phase == "allow" ? max(0, remaining - Int64(st.abtest?.seconds ?? 0)) : remaining
+            subline = "A/B test running: AWDL is \(phase == "allow" ? "allowed" : "blocked") for this phase, \(Fmt.duration(phaseLeft)) left."
         } else if guardOn && !up {
             (shieldSymbol, shieldTone) = ("checkmark.shield.fill", .green)
             headline = Styled("Protected")
@@ -481,5 +483,29 @@ struct ActivityInfo {
         let list = events.events ?? []
         last = list.last.map { Fmt.ago(now - $0.t) } ?? "Never"
         rows = list.enumerated().reversed().map { i, e in Row(id: i, time: Fmt.clock(e.t), what: Self.describe(e.reason ?? "")) }
+    }
+}
+
+// MARK: - Errors that must outlive the next poll
+
+// A command's error (bad target, a test already running…) comes back once, in
+// that command's reply; the once-a-second STATUS has none. Open at login
+// errors come from the app itself. Each stays until the next try, instead of
+// vanishing at the next STATUS.
+struct Notices {
+    private(set) var command: String?
+    private(set) var app: String?
+
+    // The reply to a command (nil: no reply). Replaces the previous command's error.
+    mutating func replied(to reply: DaemonStatus?) { command = nonEmpty(reply?.commandError) }
+
+    // Result of turning Open at login on or off.
+    mutating func loginChanged(error: String?) { app = error }
+
+    // A polled STATUS as the screens should see it: with the last command's error.
+    func applied(to status: DaemonStatus?) -> DaemonStatus? {
+        guard var st = status else { return nil }
+        if nonEmpty(st.commandError) == nil { st.commandError = command }
+        return st
     }
 }

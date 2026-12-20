@@ -420,6 +420,27 @@ TEST(abtest_runs_both_phases_and_persists_result) {
     CHECK(section(f.daemon.send("ABTEST RESULTS"), "results") == results);
 }
 
+// Issue #14: during the test's blocked phase, switching the guard off must not
+// bring awdl0 up (that would spoil the measurement); the test decides until it
+// ends. Without root, an attempt to bring awdl0 up shows as "cannot bring awdl0 up".
+TEST(guard_off_during_abtest_block_phase_leaves_awdl_down) {
+    if (::geteuid() == 0) SKIP("running as root");
+    if (awdl::is_up(awdl::kInterface) != 0) SKIP("awdl0 is not down on this machine");
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    f.daemon.send("TARGET 127.0.0.1");
+    CHECK(field(f.daemon.send("ABTEST START 3"), "command_error") == "");
+    const auto blocking = wait_for(f.daemon, "STATUS", [](const std::string& r) {
+        return field(section(r, "abtest"), "phase") == "block";
+    }, 6000);
+    REQUIRE(field(section(blocking, "abtest"), "phase") == "block");
+
+    const auto st = f.daemon.send("GUARD OFF");
+    CHECK(field(st, "guard") == "false");
+    CHECK(field(st, "error") == "");
+    CHECK(field(section(st, "abtest"), "phase") == "block");
+}
+
 // Issue #23: both phases must ping the same target, so it can't change mid-test.
 TEST(target_cannot_change_during_abtest) {
     Fixture f;
