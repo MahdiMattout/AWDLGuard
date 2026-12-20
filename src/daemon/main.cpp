@@ -100,6 +100,8 @@ private:
     void ping_loop();
     std::string handle(const std::string& line);
     std::string handle_abtest(const std::string& args);
+    std::string handle_guard(bool on);
+    std::string handle_target(const std::string& host);
     std::string status_json(const std::string& command_error = {});
     std::string history_json();
     std::string events_json();
@@ -465,63 +467,58 @@ std::string Daemon::handle_abtest(const std::string& args) {
     return status_json("unknown command");
 }
 
+std::string Daemon::handle_guard(bool on) {
+    bool test_blocking;
+    {
+        std::lock_guard lk(m_);
+        guard_ = on;
+        test_blocking = want_down_locked();  // only true with the guard off during an A/B test's blocked phase
+    }
+    save_config();
+    log(on ? "guard enabled" : "guard disabled");
+    if (on) {
+        enforce("guard enabled");
+    } else if (!test_blocking) {  // otherwise the setting applies when the test ends
+        std::string err;
+        const bool ok = awdl::set_up(awdl::kInterface, true, &err);
+        std::lock_guard lk(m_);
+        if (ok) last_error_.clear();
+        else last_error_ = "cannot bring awdl0 up: " + err;
+    }
+    return status_json();
+}
+
+std::string Daemon::handle_target(const std::string& host) {
+    if (!valid_host(host)) return status_json("invalid host name");
+    Pinger probe;
+    std::string err;
+    if (!probe.set_target(host, &err)) return status_json("cannot resolve " + host + ": " + err);
+    bool testing;
+    {
+        std::lock_guard lk(m_);
+        // Both A/B phases must ping the same target, or the comparison means nothing.
+        testing = ab_.phase() != awdl::AbTest::Phase::Idle;
+        if (!testing) {
+            target_ = host;
+            target_dirty_ = true;
+        }
+    }
+    if (testing) return status_json("cancel the A/B test or let it finish before changing the target");
+    save_config();
+    log("ping target set to " + host);
+    return status_json();
+}
+
+// One command line in, one JSON line out.
 std::string Daemon::handle(const std::string& line) {
     if (line == "STATUS") return status_json();
     if (line == "HISTORY") return history_json();
     if (line == "EVENTS") return events_json();
     if (line == "GAMES") return games_json();
+    if (line == "GUARD ON") return handle_guard(true);
+    if (line == "GUARD OFF") return handle_guard(false);
+    if (line.rfind("TARGET ", 0) == 0) return handle_target(line.substr(7));
     if (line.rfind("ABTEST ", 0) == 0) return handle_abtest(line.substr(7));
-
-    if (line == "GUARD ON" || line == "GUARD OFF") {
-        const bool on = (line == "GUARD ON");
-        {
-            std::lock_guard lk(m_);
-            guard_ = on;
-        }
-        save_config();
-        log(on ? "guard enabled" : "guard disabled");
-        bool test_blocking;
-        {
-            std::lock_guard lk(m_);
-            test_blocking = want_down_locked();  // only true with the guard off during an A/B test's blocked phase
-        }
-        if (on) {
-            enforce("guard enabled");
-        } else if (!test_blocking) {  // otherwise the setting applies when the test ends
-            std::string err;
-            if (!awdl::set_up(awdl::kInterface, true, &err)) {
-                std::lock_guard lk(m_);
-                last_error_ = "cannot bring awdl0 up: " + err;
-            } else {
-                std::lock_guard lk(m_);
-                last_error_.clear();
-            }
-        }
-        return status_json();
-    }
-
-    if (line.rfind("TARGET ", 0) == 0) {
-        const std::string host = line.substr(7);
-        if (!valid_host(host)) return status_json("invalid host name");
-        Pinger probe;
-        std::string err;
-        if (!probe.set_target(host, &err)) return status_json("cannot resolve " + host + ": " + err);
-        bool testing;
-        {
-            std::lock_guard lk(m_);
-            // Both A/B phases must ping the same target, or the comparison means nothing.
-            testing = ab_.phase() != awdl::AbTest::Phase::Idle;
-            if (!testing) {
-                target_ = host;
-                target_dirty_ = true;
-            }
-        }
-        if (testing) return status_json("cancel the A/B test or let it finish before changing the target");
-        save_config();
-        log("ping target set to " + host);
-        return status_json();
-    }
-
     return status_json("unknown command");
 }
 
