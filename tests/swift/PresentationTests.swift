@@ -83,6 +83,17 @@ func registerFormatTests(_ t: Tests) {
         t.expect(Fmt.saved(0.5), "1 ms less"); t.expect(Fmt.saved(-0.5), "1 ms more")
         t.expect(Fmt.rate(999.6), "1.0 KB/s"); t.expect(Fmt.rate(999_960), "1.0 MB/s")
     }
+    t.add("issue_34_tiny_loss_is_not_shown_as_zero") {
+        t.expect(Fmt.percent(nil, decimals: 1), "—"); t.expect(Fmt.percent(-1, decimals: 1), "—")
+        t.expect(Fmt.percent(0, decimals: 0), "0%"); t.expect(Fmt.percent(0, decimals: 1), "0.0%")
+        t.expect(Fmt.percent(0.3, decimals: 0), "<1%"); t.expect(Fmt.percent(0.03, decimals: 1), "<0.1%")
+        t.expect(Fmt.percent(0.6, decimals: 0), "1%"); t.expect(Fmt.percent(12.34, decimals: 1), "12.3%")
+        // One lost probe in the last hour, on the Latency tab.
+        let hour = Reply.decode(HistoryReply.self, from: Data(#"{"ok": true, "last_hour": {"n": 3600, "lost": 1, "loss": 0.03}}"#.utf8))
+        let loss = LatencyInfo(range: .hour, status: nil, history: hour).loss
+        t.expect(loss.text, "<0.1%")
+        t.expect(loss.tone, .red)
+    }
     t.add("clock_shows_time_only_today") {
         let now = Date().timeIntervalSince1970
         t.check(!Fmt.clock(now).isEmpty, "clock is empty")

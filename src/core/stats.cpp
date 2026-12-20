@@ -84,7 +84,7 @@ std::string to_json(const LatencySummary& s) {
     char buf[256];
     std::snprintf(buf, sizeof buf,
                   "{\"n\":%zu,\"lost\":%zu,\"avg\":%.2f,\"p50\":%.2f,\"p95\":%.2f,\"max\":%.2f,"
-                  "\"jitter\":%.2f,\"loss\":%.2f,\"spikes\":%zu}",
+                  "\"jitter\":%.2f,\"loss\":%.4f,\"spikes\":%zu}",  // loss: 1 probe in a day is 0.0012%
                   s.n, s.lost, s.avg, s.p50, s.p95, s.max, s.jitter, s.loss, s.spikes);
     return buf;
 }

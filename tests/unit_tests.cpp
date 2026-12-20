@@ -364,6 +364,15 @@ TEST(event_log_caps_entries_but_keeps_total) {
     CHECK(log.count_since(1003) == 2);
 }
 
+// Issue #34: one lost probe in a day is 0.0012% loss; two decimals sent it as 0.
+TEST(summary_json_keeps_tiny_loss) {
+    awdl::LatencySummary s;
+    s.n = 86400;
+    s.lost = 1;
+    s.loss = 100.0 / 86400.0;
+    CHECK(awdl::to_json(s).find("\"loss\":0.0012,") != std::string::npos);
+}
+
 // ---- A/B test -----------------------------------------------------------------
 
 TEST(abtest_runs_allow_then_block_then_reports) {
