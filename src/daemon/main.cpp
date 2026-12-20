@@ -503,11 +503,17 @@ std::string Daemon::handle(const std::string& line) {
         Pinger probe;
         std::string err;
         if (!probe.set_target(host, &err)) return status_json("cannot resolve " + host + ": " + err);
+        bool testing;
         {
             std::lock_guard lk(m_);
-            target_ = host;
-            target_dirty_ = true;
+            // Both A/B phases must ping the same target, or the comparison means nothing.
+            testing = ab_.phase() != awdl::AbTest::Phase::Idle;
+            if (!testing) {
+                target_ = host;
+                target_dirty_ = true;
+            }
         }
+        if (testing) return status_json("cancel the A/B test or let it finish before changing the target");
         save_config();
         log("ping target set to " + host);
         return status_json();
