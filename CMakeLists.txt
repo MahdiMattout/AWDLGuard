@@ -1,15 +1,16 @@
 cmake_minimum_required(VERSION 3.24)
 
 # Both must be set before project().
-# Always build native Apple silicon code. If CMake itself is an Intel binary
-# (e.g. Intel Homebrew in /usr/local) it runs under Rosetta and would otherwise
-# produce x86_64 binaries, which macOS flags as Intel apps.
-if(NOT CMAKE_OSX_ARCHITECTURES)
-  set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "Target architectures" FORCE)
+# Universal binaries: native on Apple silicon and on Intel Macs. Set explicitly
+# because an Intel CMake (e.g. Intel Homebrew in /usr/local) runs under Rosetta
+# and would otherwise build x86_64 only, which macOS flags as an Intel app.
+# Build folders configured before universal builds cached arm64; move them on.
+if(NOT CMAKE_OSX_ARCHITECTURES OR CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+  set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Target architectures" FORCE)
 endif()
 set(CMAKE_OSX_DEPLOYMENT_TARGET 13.0 CACHE STRING "Minimum macOS version")
 
-project(AWDLGuard VERSION 0.2.0 LANGUAGES CXX OBJCXX)
+project(AWDLGuard VERSION 0.3.0 LANGUAGES CXX OBJCXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -136,4 +137,20 @@ if(AWDLGUARD_BUILD_TESTS)
   add_test(NAME dmg
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/dmg_test.sh ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh $<TARGET_BUNDLE_DIR:AWDLGuard>)
   set_tests_properties(dmg PROPERTIES TIMEOUT 180)
+
+  add_test(NAME release
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/release_test.sh ${CMAKE_SOURCE_DIR} ${PROJECT_VERSION})
+  set_tests_properties(release PROPERTIES TIMEOUT 30)
+
+  # The release is universal: check every shipped binary has both halves, and
+  # run the suites again as Intel code under Rosetta (skipped without it).
+  add_test(NAME architectures
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/archs_test.sh $<TARGET_BUNDLE_DIR:AWDLGuard> $<TARGET_FILE:awdlguardd>)
+  set_tests_properties(architectures PROPERTIES TIMEOUT 60)
+  add_test(NAME unit_tests_intel
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/run_intel.sh $<TARGET_FILE:unit_tests>)
+  set_tests_properties(unit_tests_intel PROPERTIES TIMEOUT 90 SKIP_RETURN_CODE 77)
+  add_test(NAME daemon_tests_intel
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/run_intel.sh $<TARGET_FILE:daemon_tests>)
+  set_tests_properties(daemon_tests_intel PROPERTIES TIMEOUT 150 SKIP_RETURN_CODE 77)
 endif()
