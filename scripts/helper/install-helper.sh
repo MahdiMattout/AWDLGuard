@@ -53,8 +53,9 @@ if [[ -n "$PREFIX" ]]; then
   exit 0
 fi
 
-launchctl bootstrap system "$PLIST"
+# Enable first: launchd refuses to bootstrap a job that was disabled.
 launchctl enable "system/$LABEL"
+launchctl bootstrap system "$PLIST"
 for _ in $(seq 1 50); do
   if [[ -S "$SOCKET" ]]; then
     echo "AWDLGuard helper $("$DAEMON_DIR/awdlguardd" --version | awk '{print $2}') is running"
