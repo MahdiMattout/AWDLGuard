@@ -75,11 +75,11 @@ std::vector<NetUsage> aggregate_by_process(const std::vector<NetUsage>& rows) {
     return out;
 }
 
-std::optional<std::vector<NetUsage>> sample_net_usage(int seconds) {
+std::optional<std::vector<NetUsage>> sample_net_usage(int seconds, const char* nettop) {
     int fds[2];
     if (::pipe(fds) != 0) return std::nullopt;
     const std::string interval = std::to_string(seconds > 0 ? seconds : 1);
-    const char* argv[] = {"/usr/bin/nettop", "-P", "-d", "-L", "2", "-s", interval.c_str(), "-x",
+    const char* argv[] = {nettop, "-P", "-d", "-L", "2", "-s", interval.c_str(), "-x",
                           "-J", "bytes_in,bytes_out", nullptr};
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
@@ -97,7 +97,9 @@ std::optional<std::vector<NetUsage>> sample_net_usage(int seconds) {
 
     std::string out;
     char buf[8192];
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(seconds + 5);
+    // nettop exits by itself after its samples, but it takes about 5 s on top of
+    // them (macOS 26). The deadline only guards against one that hangs.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(seconds + 20);
     for (;;) {
         const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()).count();
         if (left <= 0) break;
