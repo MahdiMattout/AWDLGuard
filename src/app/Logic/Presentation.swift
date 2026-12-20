@@ -66,7 +66,7 @@ struct PanelInfo {
         jitter = Fmt.ms(st.stats?.jitter ?? 0)
         max = Fmt.ms(st.stats?.max ?? 0)
         let l = st.stats?.loss ?? 0
-        loss = Styled(l < 0 ? "—" : String(format: "%.0f%%", l), l > 0 ? .red : .label)
+        loss = Styled(Fmt.percent(l, decimals: 0), l > 0 ? .red : .label)
 
         error = nonEmpty(st.commandError) ?? nonEmpty(st.error)
         target = st.target ?? ""
@@ -189,7 +189,7 @@ struct OverviewInfo {
         p95 = Fmt.ms(st.summary?.p95)
         jitter = Fmt.ms(st.summary?.jitter)
         let l = st.summary?.loss
-        loss = Styled(l == nil || l! < 0 ? "—" : String(format: "%.0f%%", l!), (l ?? 0) > 0 ? .red : .label)
+        loss = Styled(Fmt.percent(l, decimals: 0), (l ?? 0) > 0 ? .red : .label)
 
         let names = st.games ?? []
         games = names.isEmpty ? Styled("Nothing detected right now.", .secondary) : Styled(names.joined(separator: "\n"))
@@ -249,7 +249,7 @@ struct LatencyInfo {
         max = Fmt.ms(summary?.max)
         jitter = Fmt.ms(summary?.jitter)
         let l = summary.map { $0.loss ?? 0 } ?? -1
-        loss = Styled(l < 0 ? "—" : String(format: "%.1f%%", l), l > 0 ? .red : .label)
+        loss = Styled(Fmt.percent(l, decimals: 1), l > 0 ? .red : .label)
         spikes = summary.map { Fmt.count($0.spikes) } ?? "—"
         let target = status?.target ?? "your ping target"
         caption = "Pinging \(target) once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms "
@@ -341,7 +341,7 @@ struct PingSavedResults {
         guard let s, let v = m.value(s) else { return "—" }
         switch m.kind {
         case .ms: return Fmt.ms(v)
-        case .percent: return v < 0 ? "—" : String(format: "%.1f%%", v)
+        case .percent: return Fmt.percent(v, decimals: 1)
         case .count: return String(Int(v))
         }
     }

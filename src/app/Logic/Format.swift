@@ -69,6 +69,15 @@ enum Fmt {
         return Calendar.current.isDateInToday(d) ? today.string(from: d) : other.string(from: d)
     }
 
+    // "2%" / "0.5%"; above zero but rounding to zero, "<1%" / "<0.1%", so a few lost
+    // probes don't read as none. "—" when missing or negative.
+    static func percent(_ v: Double?, decimals: Int) -> String {
+        guard let v, v >= 0 else { return "—" }
+        let text = String(format: "%.\(decimals)f", v)
+        if v > 0 && Double(text) == 0 { return "<" + String(format: "%.\(decimals)f", pow(10, -Double(decimals))) + "%" }
+        return text + "%"
+    }
+
     static func rate(_ bps: Double) -> String {
         if bps < 1 { return "—" }
         // Switch units where the rounded value would reach 1000.
