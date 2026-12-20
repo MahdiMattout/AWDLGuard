@@ -545,17 +545,23 @@ struct ActivityInfo {
 struct Notices {
     private(set) var command: String?
     private(set) var app: String?
+    private var commandName = ""  // first word of the command that failed, e.g. "TARGET"
 
-    // The reply to a command (nil: no reply). Replaces the previous command's error.
-    mutating func replied(to reply: DaemonStatus?) { command = nonEmpty(reply?.commandError) }
+    // The reply to `name` (nil: no reply). Replaces the previous command's error.
+    mutating func replied(to reply: DaemonStatus?, command name: String = "") {
+        command = nonEmpty(reply?.commandError)
+        commandName = String(name.split(separator: " ").first ?? "")
+    }
 
     // Result of turning Open at login on or off.
     mutating func loginChanged(error: String?) { app = error }
 
-    // A polled STATUS as the screens should see it: with the last command's error.
-    func applied(to status: DaemonStatus?) -> DaemonStatus? {
+    // A STATUS as the screens should see it: with the last command's error, or only
+    // if that command starts with `onlyFrom` (Ping Saved shows just the A/B test's errors).
+    func applied(to status: DaemonStatus?, onlyFrom prefix: String? = nil) -> DaemonStatus? {
         guard var st = status else { return nil }
-        if nonEmpty(st.commandError) == nil { st.commandError = command }
+        // A command's own reply carries its error too; replied(to:) has already recorded it.
+        st.commandError = prefix == nil || commandName == prefix ? command : nil
         return st
     }
 }

@@ -120,7 +120,7 @@ struct PingSavedTab: View {
     private static let lengths = [(15, "15 seconds"), (30, "30 seconds"), (60, "1 minute"), (120, "2 minutes")]
 
     var body: some View {
-        let controls = PingSavedControls(status: model.status)
+        let controls = PingSavedControls(status: model.pingSavedStatus)
         let results = PingSavedResults(results: model.results)
         TabPage {
             Text("How much ping does blocking AWDL save?").font(.system(size: 17, weight: .semibold))
