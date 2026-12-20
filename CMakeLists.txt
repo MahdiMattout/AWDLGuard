@@ -21,11 +21,13 @@ endif()
 
 set(WARNINGS -Wall -Wextra -Wpedantic -Wshadow)
 
-# Shared C++ core: AWDL control, interface watcher, pinger, IPC client.
+# Shared C++ core: AWDL control, interface watcher, config, stats, pinger, IPC client.
 add_library(awdlcore STATIC
   src/core/awdl.cpp
-  src/core/pinger.cpp
+  src/core/config.cpp
   src/core/ipc.cpp
+  src/core/pinger.cpp
+  src/core/stats.cpp
 )
 target_include_directories(awdlcore PUBLIC src/core)
 target_compile_options(awdlcore PRIVATE ${WARNINGS})
@@ -54,6 +56,13 @@ target_link_libraries(AWDLGuard PRIVATE awdlcore "-framework Cocoa" "-framework 
 option(AWDLGUARD_BUILD_TESTS "Build the test suite" ON)
 if(AWDLGUARD_BUILD_TESTS)
   enable_testing()
+
+  add_executable(unit_tests tests/unit_tests.cpp)
+  target_link_libraries(unit_tests PRIVATE awdlcore)
+  target_include_directories(unit_tests PRIVATE tests)
+  target_compile_options(unit_tests PRIVATE ${WARNINGS})
+  add_test(NAME unit_tests COMMAND unit_tests)
+  set_tests_properties(unit_tests PROPERTIES TIMEOUT 60)
 
   add_executable(daemon_tests tests/daemon_tests.cpp)
   target_link_libraries(daemon_tests PRIVATE awdlcore)
