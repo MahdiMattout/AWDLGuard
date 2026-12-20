@@ -129,8 +129,10 @@ struct OverviewInfo {
         if phase != "idle" {
             (shieldSymbol, shieldTone) = ("stopwatch.fill", .accent)
             headline = Styled("Measuring")
+            // The helper reports what's left of the whole test; the allowed phase ends one phase length earlier.
             let remaining = Int64(st.abtest?.remaining ?? 0)
-            subline = "A/B test running: AWDL is \(phase == "allow" ? "allowed" : "blocked") for this phase, \(Fmt.duration(remaining)) left."
+            let phaseLeft = phase == "allow" ? max(0, remaining - Int64(st.abtest?.seconds ?? 0)) : remaining
+            subline = "A/B test running: AWDL is \(phase == "allow" ? "allowed" : "blocked") for this phase, \(Fmt.duration(phaseLeft)) left."
         } else if guardOn && !up {
             (shieldSymbol, shieldTone) = ("checkmark.shield.fill", .green)
             headline = Styled("Protected")
