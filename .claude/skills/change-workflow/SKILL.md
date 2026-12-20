@@ -39,15 +39,18 @@ Pick the case that matches the change:
 
 - Unit tests go in `tests/unit_tests.cpp`. Behavior through the daemon's
   socket protocol goes in `tests/daemon_tests.cpp`, which runs the real
-  `awdlguardd` binary against a temporary socket and config.
+  `awdlguardd` binary against a temporary socket and config. What the app
+  shows goes in `tests/swift/` (logic in `src/app/Logic/`); a change to a
+  screen updates `tests/swift/fixtures/golden.json` and says so in the PR.
 - Logic that can't be tested where it lives should be moved into `src/core/`
-  so it can be. Do that extraction as a refactor, covered by step 3's
+  (or `src/app/Logic/` for the app) so it can be. Do that extraction as a refactor, covered by step 3's
   characterization rule.
 - Run the new test and show its result before implementing.
 
 ## 4. Implement the smallest change that makes the test pass
 
-- Keep the core in C++20; Objective-C++ only for the AppKit UI in `src/app/`.
+- Keep the core in C++20 and the app in Swift (`src/app/`); Swift reaches the core
+  only through the C bridge in `src/bridge/`.
 - Build with no new warnings.
 
 ## 5. Validate there is no unintended behavioral change

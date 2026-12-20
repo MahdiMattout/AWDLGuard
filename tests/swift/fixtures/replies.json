@@ -1,0 +1,41 @@
+{
+  "_comment": "Daemon replies used to pin what the app shows. Times below zero are seconds before 'now'.",
+  "status": {
+    "protected": {"ok":true,"version":"0.3.0","guard":true,"awdl":"down","blocks":3,"last_block":-125,"uptime":3725,"target":"1.1.1.1","error":"","command_error":"","blocks_today":1,"abtest":{"phase":"idle","remaining":0,"seconds":0},"games":[],"stats":{"last":12.4,"avg":9.87,"min":8.1,"max":45.6,"jitter":1.234,"loss":0},"samples":[10.1,12.4],"summary":{"n":120,"lost":0,"avg":9.87,"p50":9.5,"p95":30.2,"max":45.6,"jitter":1.23,"loss":0,"spikes":2}},
+    "protected_games": {"ok":true,"version":"0.3.0","guard":true,"awdl":"down","blocks":7,"last_block":0,"uptime":59,"target":"8.8.8.8","error":"","command_error":"","blocks_today":2,"abtest":{"phase":"idle","remaining":0,"seconds":0},"games":["GeForce NOW","Parsec"],"stats":{"last":9.95,"avg":3.456,"min":1,"max":9.99,"jitter":0.04,"loss":2.5},"samples":[1,9.95],"summary":{"n":120,"lost":3,"avg":3.456,"p50":3,"p95":9.99,"max":9.99,"jitter":0.04,"loss":2.5,"spikes":0}},
+    "active_error": {"ok":true,"version":"0.3.0","guard":true,"awdl":"up","blocks":0,"last_block":0,"uptime":86399,"target":"1.1.1.1","error":"ioctl SIOCSIFFLAGS failed: Operation not permitted","command_error":"","blocks_today":0,"abtest":{"phase":"idle","remaining":0,"seconds":0},"games":[],"stats":{"last":-1,"avg":20,"min":10,"max":200,"jitter":15.5,"loss":5},"samples":[-1,10,-1],"summary":{"n":100,"lost":5,"avg":20,"p50":15,"p95":120.6,"max":200,"jitter":15.5,"loss":5,"spikes":9}},
+    "active_nosummary": {"ok":true,"version":"0.3.0","guard":true,"awdl":"up","blocks":1,"last_block":-7200,"uptime":0,"target":"1.1.1.1","error":"","command_error":"","blocks_today":0,"abtest":{"phase":"idle","remaining":0,"seconds":0},"games":[],"stats":{"last":-1,"avg":-1,"min":-1,"max":-1,"jitter":-1,"loss":-1},"samples":[]},
+    "off": {"ok":true,"version":"0.3.0","guard":false,"awdl":"up","blocks":0,"last_block":0,"uptime":120,"target":"1.1.1.1","error":"","command_error":"","blocks_today":0,"abtest":{"phase":"idle","remaining":0,"seconds":0},"games":["League of Legends"],"stats":{"last":25,"avg":25,"min":25,"max":25,"jitter":0,"loss":0},"samples":[25],"summary":{"n":1,"lost":0,"avg":25,"p50":25,"p95":25,"max":25,"jitter":0,"loss":0,"spikes":0}},
+    "off_down": {"ok":true,"version":"0.3.0","guard":false,"awdl":"down","blocks":0,"last_block":-90000,"uptime":5,"target":"1.1.1.1","error":"","command_error":"","blocks_today":0,"abtest":{"phase":"idle","remaining":0,"seconds":0},"games":[],"stats":{"last":0.5,"avg":0.5,"min":0.5,"max":0.5,"jitter":0,"loss":0},"samples":[0.5],"summary":{"n":1,"lost":0,"avg":0.5,"p50":0.5,"p95":0.5,"max":0.5,"jitter":0,"loss":0,"spikes":0}},
+    "missing": {"ok":true,"version":"0.3.0","guard":true,"awdl":"missing","blocks":0,"last_block":0,"uptime":10,"target":"bad host","error":"","command_error":"bad target name","blocks_today":0,"abtest":{"phase":"idle","remaining":0,"seconds":0},"games":[],"stats":{"last":-1,"avg":-1,"min":-1,"max":-1,"jitter":-1,"loss":100},"samples":[-1,-1],"summary":{"n":2,"lost":2,"avg":-1,"p50":-1,"p95":-1,"max":-1,"jitter":-1,"loss":100,"spikes":0}},
+    "measuring_allow": {"ok":true,"version":"0.3.0","guard":true,"awdl":"up","blocks":4,"last_block":-30,"uptime":4000,"target":"1.1.1.1","error":"","command_error":"","blocks_today":4,"abtest":{"phase":"allow","remaining":75,"seconds":60},"games":[],"stats":{"last":11,"avg":11,"min":11,"max":11,"jitter":0,"loss":0},"samples":[11],"summary":{"n":1,"lost":0,"avg":11,"p50":11,"p95":11,"max":11,"jitter":0,"loss":0,"spikes":0}},
+    "measuring_block": {"ok":true,"version":"0.3.0","guard":false,"awdl":"down","blocks":4,"last_block":-30,"uptime":4000,"target":"1.1.1.1","error":"","command_error":"a test is already running","blocks_today":4,"abtest":{"phase":"block","remaining":5,"seconds":30},"games":[],"stats":{"last":11,"avg":11,"min":11,"max":11,"jitter":0,"loss":0},"samples":[11],"summary":{"n":1,"lost":0,"avg":11,"p50":11,"p95":11,"max":11,"jitter":0,"loss":0,"spikes":0}}
+  },
+  "results": {
+    "none": [],
+    "big": [{"t":-7200,"seconds":30,"allow":{"n":30,"lost":0,"avg":20,"p50":15,"p95":40.4,"max":80,"jitter":5.5,"loss":0,"spikes":5},"block":{"n":30,"lost":0,"avg":10,"p50":9,"p95":12.2,"max":20,"jitter":1.2,"loss":0,"spikes":1}}],
+    "one_spike": [{"t":-60,"seconds":15,"allow":{"n":15,"lost":0,"avg":20,"p50":15,"p95":40.4,"max":80,"jitter":5.5,"loss":0,"spikes":2},"block":{"n":15,"lost":0,"avg":10,"p50":9,"p95":12.2,"max":20,"jitter":1.2,"loss":0,"spikes":1}}],
+    "spikes_only": [{"t":-60,"seconds":60,"allow":{"n":60,"lost":0,"avg":12,"p50":11,"p95":12,"max":50,"jitter":3,"loss":0,"spikes":3},"block":{"n":60,"lost":0,"avg":12,"p50":11,"p95":12,"max":20,"jitter":1,"loss":0,"spikes":0}}],
+    "spikes_only_one": [{"t":-60,"seconds":60,"allow":{"n":60,"lost":0,"avg":12,"p50":11,"p95":12.5,"max":50,"jitter":3,"loss":0,"spikes":1},"block":{"n":60,"lost":0,"avg":12,"p50":11,"p95":12,"max":20,"jitter":1,"loss":0,"spikes":0}}],
+    "no_diff": [{"t":-60,"seconds":120,"allow":{"n":120,"lost":0,"avg":12,"p50":11,"p95":12.2,"max":20,"jitter":1,"loss":0.04,"spikes":0},"block":{"n":120,"lost":0,"avg":12,"p50":11,"p95":12,"max":20,"jitter":1,"loss":0,"spikes":0}}],
+    "worse": [{"t":-60,"seconds":30,"allow":{"n":30,"lost":1,"avg":-1,"p50":9,"p95":10,"max":20,"jitter":1,"loss":1.0,"spikes":0},"block":{"n":30,"lost":2,"avg":15,"p50":14,"p95":20,"max":40,"jitter":4,"loss":3.5,"spikes":2}}],
+    "insufficient": [{"t":-60,"seconds":2,"allow":{"n":1,"lost":0,"avg":10,"p50":10,"p95":10,"max":10,"jitter":0,"loss":0,"spikes":0},"block":{"n":2,"lost":0,"avg":9,"p50":9,"p95":9,"max":9,"jitter":0,"loss":0,"spikes":0}}],
+    "tiny": [{"t":-60,"seconds":30,"allow":{"n":30,"lost":0,"avg":12,"p50":11,"p95":12.3,"max":20,"jitter":1,"loss":0,"spikes":0},"block":{"n":30,"lost":0,"avg":12,"p50":11,"p95":12,"max":20,"jitter":1,"loss":0,"spikes":0}}],
+    "two": [{"t":-86400,"seconds":300,"allow":{"n":300,"lost":0,"avg":20,"p50":15,"p95":33,"max":80,"jitter":5.5,"loss":0,"spikes":7},"block":{"n":300,"lost":0,"avg":10,"p50":9,"p95":11,"max":20,"jitter":1.2,"loss":0,"spikes":0}},{"t":-60,"seconds":30,"allow":{"n":30,"lost":0,"avg":12,"p50":11,"p95":12.3,"max":20,"jitter":1,"loss":0,"spikes":0},"block":{"n":30,"lost":0,"avg":12,"p50":11,"p95":14,"max":20,"jitter":1,"loss":0,"spikes":1}}]
+  },
+  "history": {
+    "some": {"ok":true,"minutes":[{"t":-600,"n":60,"lost":0,"avg":10,"p50":9,"p95":20,"max":40,"jitter":2,"loss":0,"spikes":1}],"last_hour":{"n":3600,"lost":12,"avg":10.25,"p50":9.5,"p95":22.75,"max":140,"jitter":2.5,"loss":0.33,"spikes":17},"last_day":{"n":0,"lost":0,"avg":-1,"p50":-1,"p95":-1,"max":-1,"jitter":-1,"loss":-1,"spikes":0}}
+  },
+  "games": {
+    "empty": {"ok":true,"active":[],"sessions":[]},
+    "some": {"ok":true,"active":[{"name":"GeForce NOW","kind":"streaming","start":-3700,"end":0,"blocks":2,"summary":{"n":3700,"lost":0,"avg":14.5,"p50":13,"p95":31,"max":90,"jitter":3,"loss":0,"spikes":12}}],"sessions":[{"name":"Steam","kind":"launcher","start":-200000,"end":-199950,"blocks":1,"summary":{"n":0,"lost":0,"avg":-1,"p50":-1,"p95":-1,"max":-1,"jitter":-1,"loss":-1,"spikes":0}},{"name":"League of Legends","kind":"game","start":-90000,"end":-86000,"blocks":0,"summary":{"n":4000,"lost":0,"avg":30.2,"p50":28,"p95":55.5,"max":200,"jitter":6,"loss":0,"spikes":3}}]}
+  },
+  "events": {
+    "empty": {"ok":true,"total":0,"today":0,"events":[]},
+    "some": {"ok":true,"total":12,"today":3,"events":[{"t":-90000,"reason":"startup"},{"t":-5000,"reason":"periodic check"},{"t":-3000,"reason":"interface event"},{"t":-400,"reason":"guard enabled"},{"t":-300,"reason":"A/B test"},{"t":-200,"reason":"A/B test end"},{"t":-100,"reason":"something else"}]}
+  },
+  "net": {
+    "rows": [{"process":"GeForceNOWStrea","pid":0,"in":2500000,"out":999},{"process":"RobloxPlayer","pid":0,"in":1500,"out":200},{"process":"mDNSResponder","pid":0,"in":0.5,"out":12345}],
+    "empty": []
+  }
+}

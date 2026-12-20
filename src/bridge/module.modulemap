@@ -1,0 +1,4 @@
+module AWDLBridge {
+    header "awdl_bridge.h"
+    export *
+}

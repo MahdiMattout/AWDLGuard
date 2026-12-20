@@ -1,0 +1,1700 @@
+{
+  "activity" : {
+    "empty" : {
+      "last" : "Never",
+      "rows" : [
+
+      ],
+      "today" : "0",
+      "total" : "0"
+    },
+    "offline" : {
+      "last" : "—",
+      "rows" : [
+
+      ],
+      "today" : "—",
+      "total" : "—"
+    },
+    "some" : {
+      "last" : "2m ago",
+      "rows" : [
+        {
+          "time" : "<clock>",
+          "what" : "something else"
+        },
+        {
+          "time" : "<clock>",
+          "what" : "A\/B test end: switched AWDL off"
+        },
+        {
+          "time" : "<clock>",
+          "what" : "A\/B test: blocked phase started"
+        },
+        {
+          "time" : "<clock>",
+          "what" : "Block AWDL was switched on"
+        },
+        {
+          "time" : "<clock>",
+          "what" : "Something turned AWDL on; switched it off right away"
+        },
+        {
+          "time" : "<clock>",
+          "what" : "Found AWDL on during the 2-second check; switched it off"
+        },
+        {
+          "time" : "<clock>",
+          "what" : "AWDL was on when the helper started; switched it off"
+        }
+      ],
+      "today" : "3",
+      "total" : "12"
+    }
+  },
+  "app_version" : "",
+  "apps_games" : {
+    "empty" : [
+
+    ],
+    "some" : [
+      {
+        "_color.start" : "green",
+        "_icon" : "<image>",
+        "avg" : "14 ms",
+        "blocks" : "2",
+        "dur" : "1h 01m",
+        "kind" : "Streaming",
+        "name" : "GeForce NOW",
+        "p95" : "31 ms",
+        "spikes" : "12",
+        "start" : "<clock> · playing"
+      },
+      {
+        "_color.start" : "label",
+        "_icon" : "<image>",
+        "avg" : "30 ms",
+        "blocks" : "0",
+        "dur" : "1h 06m",
+        "kind" : "Game",
+        "name" : "League of Legends",
+        "p95" : "56 ms",
+        "spikes" : "3",
+        "start" : "<clock>"
+      },
+      {
+        "_color.start" : "label",
+        "_icon" : "<image>",
+        "avg" : "—",
+        "blocks" : "1",
+        "dur" : "50s",
+        "kind" : "Launcher",
+        "name" : "Steam",
+        "p95" : "—",
+        "spikes" : "0",
+        "start" : "<clock>"
+      }
+    ]
+  },
+  "apps_net" : {
+    "empty" : {
+      "empty_text" : "No network traffic right now.",
+      "rows" : [
+
+      ]
+    },
+    "failed" : {
+      "empty_text" : "Couldn't read network usage (nettop failed).",
+      "rows" : [
+
+      ]
+    },
+    "rows" : {
+      "empty_text" : "No network traffic right now.",
+      "rows" : [
+        {
+          "_color.kind" : "secondary",
+          "_icon" : "<image>",
+          "app" : "GeForceNOWStrea",
+          "down" : "2.5 MB\/s",
+          "kind" : "Background",
+          "pid" : "0",
+          "up" : "999 B\/s"
+        },
+        {
+          "_color.kind" : "label",
+          "_icon" : "<image>",
+          "app" : "RobloxPlayer",
+          "down" : "1.5 KB\/s",
+          "kind" : "Game",
+          "pid" : "0",
+          "up" : "200 B\/s"
+        },
+        {
+          "_color.kind" : "secondary",
+          "_icon" : "<image>",
+          "app" : "mDNSResponder",
+          "down" : "—",
+          "kind" : "Background",
+          "pid" : "0",
+          "up" : "12.3 KB\/s"
+        }
+      ]
+    }
+  },
+  "apps_status" : {
+    "active_error" : [
+      "Available right now",
+      "green"
+    ],
+    "active_nosummary" : [
+      "Available right now",
+      "green"
+    ],
+    "measuring_allow" : [
+      "Available right now",
+      "green"
+    ],
+    "measuring_block" : [
+      "Paused while AWDL is blocked · switch Block AWDL off when you need them",
+      "orange"
+    ],
+    "missing" : [
+      "",
+      "secondary"
+    ],
+    "off" : [
+      "Available right now",
+      "green"
+    ],
+    "off_down" : [
+      "Paused while AWDL is blocked · switch Block AWDL off when you need them",
+      "orange"
+    ],
+    "offline" : [
+      "",
+      "secondary"
+    ],
+    "protected" : [
+      "Paused while AWDL is blocked · switch Block AWDL off when you need them",
+      "orange"
+    ],
+    "protected_games" : [
+      "Paused while AWDL is blocked · switch Block AWDL off when you need them",
+      "orange"
+    ]
+  },
+  "banner" : {
+    "not_installed|" : {
+      "button" : "Install Helper…",
+      "text" : "The AWDLGuard helper isn't installed. It runs in the background as root and keeps AWDL turned off."
+    },
+    "not_installed|0.2.0" : {
+      "button" : "Install Helper…",
+      "text" : "The AWDLGuard helper isn't installed. It runs in the background as root and keeps AWDL turned off."
+    },
+    "not_running|" : {
+      "button" : "Restart Helper…",
+      "text" : "The helper is installed but not running."
+    },
+    "not_running|0.2.0" : {
+      "button" : "Restart Helper…",
+      "text" : "The helper is installed but not running."
+    },
+    "outdated|" : {
+      "button" : "Update Helper…",
+      "text" : "The helper (0.1) doesn't match this app ()."
+    },
+    "outdated|0.2.0" : {
+      "button" : "Update Helper…",
+      "text" : "The helper (0.2.0) doesn't match this app ()."
+    },
+    "ready|" : null,
+    "ready|0.2.0" : null
+  },
+  "latency" : {
+    "active_error" : {
+      "0" : {
+        "avg" : "20 ms",
+        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "16 ms",
+        "loss" : [
+          "5.0%",
+          "red"
+        ],
+        "max" : "200 ms",
+        "p50" : "15 ms",
+        "p95" : "121 ms",
+        "spikes" : "9",
+        "title" : "Last 2 minutes"
+      },
+      "1" : {
+        "avg" : "10 ms",
+        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "2.5 ms",
+        "loss" : [
+          "0.3%",
+          "red"
+        ],
+        "max" : "140 ms",
+        "p50" : "9.5 ms",
+        "p95" : "23 ms",
+        "spikes" : "17",
+        "title" : "Last hour, per minute"
+      },
+      "2" : {
+        "avg" : "—",
+        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "—",
+        "loss" : [
+          "—",
+          "label"
+        ],
+        "max" : "—",
+        "p50" : "—",
+        "p95" : "—",
+        "spikes" : "0",
+        "title" : "Last 24 hours, per minute"
+      }
+    },
+    "offline" : {
+      "0" : {
+        "avg" : "—",
+        "caption" : "Pinging your ping target once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "—",
+        "loss" : [
+          "—",
+          "label"
+        ],
+        "max" : "—",
+        "p50" : "—",
+        "p95" : "—",
+        "spikes" : "—",
+        "title" : "Last 2 minutes"
+      },
+      "1" : {
+        "avg" : "—",
+        "caption" : "Pinging your ping target once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "—",
+        "loss" : [
+          "—",
+          "label"
+        ],
+        "max" : "—",
+        "p50" : "—",
+        "p95" : "—",
+        "spikes" : "—",
+        "title" : "Last hour, per minute"
+      },
+      "2" : {
+        "avg" : "—",
+        "caption" : "Pinging your ping target once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "—",
+        "loss" : [
+          "—",
+          "label"
+        ],
+        "max" : "—",
+        "p50" : "—",
+        "p95" : "—",
+        "spikes" : "—",
+        "title" : "Last 24 hours, per minute"
+      }
+    },
+    "protected" : {
+      "0" : {
+        "avg" : "9.9 ms",
+        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "1.2 ms",
+        "loss" : [
+          "0.0%",
+          "label"
+        ],
+        "max" : "46 ms",
+        "p50" : "9.5 ms",
+        "p95" : "30 ms",
+        "spikes" : "2",
+        "title" : "Last 2 minutes"
+      },
+      "1" : {
+        "avg" : "10 ms",
+        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "2.5 ms",
+        "loss" : [
+          "0.3%",
+          "red"
+        ],
+        "max" : "140 ms",
+        "p50" : "9.5 ms",
+        "p95" : "23 ms",
+        "spikes" : "17",
+        "title" : "Last hour, per minute"
+      },
+      "2" : {
+        "avg" : "—",
+        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "jitter" : "—",
+        "loss" : [
+          "—",
+          "label"
+        ],
+        "max" : "—",
+        "p50" : "—",
+        "p95" : "—",
+        "spikes" : "0",
+        "title" : "Last 24 hours, per minute"
+      }
+    }
+  },
+  "overview" : {
+    "active_error" : {
+      "avg" : "20 ms",
+      "games" : [
+        "Nothing detected right now.",
+        "secondary"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "headline" : [
+        "AWDL active",
+        "orange"
+      ],
+      "jitter" : "16 ms",
+      "loss" : [
+        "5%",
+        "red"
+      ],
+      "now" : "—",
+      "p95" : "121 ms",
+      "shield_tone" : "orange",
+      "subline" : "ioctl SIOCSIFFLAGS failed: Operation not permitted"
+    },
+    "active_nosummary" : {
+      "avg" : "—",
+      "games" : [
+        "Nothing detected right now.",
+        "secondary"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "headline" : [
+        "AWDL active",
+        "orange"
+      ],
+      "jitter" : "—",
+      "loss" : [
+        "—",
+        "label"
+      ],
+      "now" : "—",
+      "p95" : "—",
+      "shield_tone" : "orange",
+      "subline" : "AWDL is on and will be switched off at the next check."
+    },
+    "measuring_allow" : {
+      "avg" : "11 ms",
+      "games" : [
+        "Nothing detected right now.",
+        "secondary"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "headline" : [
+        "Measuring",
+        "label"
+      ],
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "now" : "11 ms",
+      "p95" : "11 ms",
+      "shield_tone" : "accent",
+      "subline" : "A\/B test running: AWDL is allowed for this phase, 1m 15s left."
+    },
+    "measuring_block" : {
+      "avg" : "11 ms",
+      "games" : [
+        "Nothing detected right now.",
+        "secondary"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : false,
+      "headline" : [
+        "Measuring",
+        "label"
+      ],
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "now" : "11 ms",
+      "p95" : "11 ms",
+      "shield_tone" : "accent",
+      "subline" : "A\/B test running: AWDL is blocked for this phase, 5s left."
+    },
+    "missing" : {
+      "avg" : "—",
+      "games" : [
+        "Nothing detected right now.",
+        "secondary"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "headline" : [
+        "Protected",
+        "label"
+      ],
+      "jitter" : "—",
+      "loss" : [
+        "100%",
+        "red"
+      ],
+      "now" : "—",
+      "p95" : "—",
+      "shield_tone" : "green",
+      "subline" : "AWDL is off. 0 re-enables blocked today, 0 since the helper started 10s ago."
+    },
+    "off" : {
+      "avg" : "25 ms",
+      "games" : [
+        "League of Legends",
+        "label"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : false,
+      "headline" : [
+        "Guard off",
+        "label"
+      ],
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "now" : "25 ms",
+      "p95" : "25 ms",
+      "shield_tone" : "secondary",
+      "subline" : "AWDL is allowed. AirDrop, Sidecar and Universal Control work normally."
+    },
+    "off_down" : {
+      "avg" : "0.5 ms",
+      "games" : [
+        "Nothing detected right now.",
+        "secondary"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : false,
+      "headline" : [
+        "Guard off",
+        "label"
+      ],
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "now" : "0.5 ms",
+      "p95" : "0.5 ms",
+      "shield_tone" : "secondary",
+      "subline" : "AWDL is allowed. AirDrop, Sidecar and Universal Control work normally."
+    },
+    "offline" : {
+      "avg" : "—",
+      "games" : [
+        "—",
+        "label"
+      ],
+      "guard_enabled" : false,
+      "guard_on" : false,
+      "headline" : [
+        "Helper offline",
+        "orange"
+      ],
+      "jitter" : "—",
+      "loss" : [
+        "—",
+        "label"
+      ],
+      "now" : "—",
+      "p95" : "—",
+      "shield_tone" : "orange",
+      "subline" : "The background helper isn't responding. Use the menu bar icon to install or update it."
+    },
+    "protected" : {
+      "avg" : "9.9 ms",
+      "games" : [
+        "Nothing detected right now.",
+        "secondary"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "headline" : [
+        "Protected",
+        "label"
+      ],
+      "jitter" : "1.2 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "now" : "12 ms",
+      "p95" : "30 ms",
+      "shield_tone" : "green",
+      "subline" : "AWDL is off. 1 re-enable blocked today, 3 since the helper started 1h 02m ago."
+    },
+    "protected_games" : {
+      "avg" : "3.5 ms",
+      "games" : [
+        "GeForce NOW\nParsec",
+        "label"
+      ],
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "headline" : [
+        "Protected",
+        "label"
+      ],
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "2%",
+        "red"
+      ],
+      "now" : "9.9 ms",
+      "p95" : "10.0 ms",
+      "shield_tone" : "green",
+      "subline" : "AWDL is off. 2 re-enables blocked today, 7 since the helper started 59s ago."
+    }
+  },
+  "overview_results" : {
+    "big" : {
+      "detail" : "p95 40 ms → 12 ms · spikes 5 → 1 · <clock>",
+      "value" : [
+        "28 ms",
+        "green"
+      ]
+    },
+    "insufficient" : {
+      "detail" : "p95 10 ms → 9.0 ms · spikes 0 → 0 · <clock>",
+      "value" : [
+        "1 ms",
+        "green"
+      ]
+    },
+    "no_diff" : {
+      "detail" : "p95 12 ms → 12 ms · spikes 0 → 0 · <clock>",
+      "value" : [
+        "~0 ms",
+        "secondary"
+      ]
+    },
+    "none" : {
+      "detail" : "Not measured yet. Run an A\/B test while your game or stream is open.",
+      "value" : [
+        "—",
+        "secondary"
+      ]
+    },
+    "one_spike" : {
+      "detail" : "p95 40 ms → 12 ms · spikes 2 → 1 · <clock>",
+      "value" : [
+        "28 ms",
+        "green"
+      ]
+    },
+    "spikes_only" : {
+      "detail" : "p95 12 ms → 12 ms · spikes 3 → 0 · <clock>",
+      "value" : [
+        "~0 ms",
+        "secondary"
+      ]
+    },
+    "spikes_only_one" : {
+      "detail" : "p95 12 ms → 12 ms · spikes 1 → 0 · <clock>",
+      "value" : [
+        "0 ms",
+        "green"
+      ]
+    },
+    "tiny" : {
+      "detail" : "p95 12 ms → 12 ms · spikes 0 → 0 · <clock>",
+      "value" : [
+        "~0 ms",
+        "secondary"
+      ]
+    },
+    "two" : {
+      "detail" : "p95 12 ms → 14 ms · spikes 0 → 1 · <clock>",
+      "value" : [
+        "~0 ms",
+        "secondary"
+      ]
+    },
+    "worse" : {
+      "detail" : "p95 10 ms → 20 ms · spikes 0 → 2 · <clock>",
+      "value" : [
+        "~0 ms",
+        "secondary"
+      ]
+    }
+  },
+  "panel" : {
+    "active_error" : {
+      "avg" : "20 ms",
+      "awdl" : [
+        "Up",
+        "orange"
+      ],
+      "blocks" : "0",
+      "error" : "ioctl SIOCSIFFLAGS failed: Operation not permitted",
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "jitter" : "16 ms",
+      "loss" : [
+        "5%",
+        "red"
+      ],
+      "max" : "200 ms",
+      "now" : "—",
+      "pill" : [
+        "AWDL ACTIVE",
+        "orange"
+      ],
+      "target" : "1.1.1.1",
+      "uptime" : "23h 59m 59s"
+    },
+    "active_nosummary" : {
+      "avg" : "—",
+      "awdl" : [
+        "Up",
+        "orange"
+      ],
+      "blocks" : "1 · last 2h ago",
+      "error" : null,
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "jitter" : "—",
+      "loss" : [
+        "—",
+        "label"
+      ],
+      "max" : "—",
+      "now" : "—",
+      "pill" : [
+        "AWDL ACTIVE",
+        "orange"
+      ],
+      "target" : "1.1.1.1",
+      "uptime" : "0h 00m 00s"
+    },
+    "measuring_allow" : {
+      "avg" : "11 ms",
+      "awdl" : [
+        "Up",
+        "orange"
+      ],
+      "blocks" : "4 · last 30s ago",
+      "error" : null,
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "max" : "11 ms",
+      "now" : "11 ms",
+      "pill" : [
+        "AWDL ACTIVE",
+        "orange"
+      ],
+      "target" : "1.1.1.1",
+      "uptime" : "1h 06m 40s"
+    },
+    "measuring_block" : {
+      "avg" : "11 ms",
+      "awdl" : [
+        "Down",
+        "green"
+      ],
+      "blocks" : "4 · last 30s ago",
+      "error" : "a test is already running",
+      "guard_enabled" : true,
+      "guard_on" : false,
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "max" : "11 ms",
+      "now" : "11 ms",
+      "pill" : [
+        "OFF",
+        "secondary"
+      ],
+      "target" : "1.1.1.1",
+      "uptime" : "1h 06m 40s"
+    },
+    "missing" : {
+      "avg" : "—",
+      "awdl" : [
+        "Not present",
+        "secondary"
+      ],
+      "blocks" : "0",
+      "error" : "bad target name",
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "jitter" : "—",
+      "loss" : [
+        "100%",
+        "red"
+      ],
+      "max" : "—",
+      "now" : "—",
+      "pill" : [
+        "PROTECTED",
+        "green"
+      ],
+      "target" : "bad host",
+      "uptime" : "0h 00m 10s"
+    },
+    "off" : {
+      "avg" : "25 ms",
+      "awdl" : [
+        "Up",
+        "label"
+      ],
+      "blocks" : "0",
+      "error" : null,
+      "guard_enabled" : true,
+      "guard_on" : false,
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "max" : "25 ms",
+      "now" : "25 ms",
+      "pill" : [
+        "OFF",
+        "secondary"
+      ],
+      "target" : "1.1.1.1",
+      "uptime" : "0h 02m 00s"
+    },
+    "off_down" : {
+      "avg" : "0.5 ms",
+      "awdl" : [
+        "Down",
+        "green"
+      ],
+      "blocks" : "0 · last 1d ago",
+      "error" : null,
+      "guard_enabled" : true,
+      "guard_on" : false,
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "max" : "0.5 ms",
+      "now" : "0.5 ms",
+      "pill" : [
+        "OFF",
+        "secondary"
+      ],
+      "target" : "1.1.1.1",
+      "uptime" : "0h 00m 05s"
+    },
+    "offline" : {
+      "avg" : "—",
+      "awdl" : [
+        "—",
+        "label"
+      ],
+      "blocks" : "—",
+      "error" : null,
+      "guard_enabled" : false,
+      "guard_on" : false,
+      "jitter" : "—",
+      "loss" : [
+        "—",
+        "label"
+      ],
+      "max" : "—",
+      "now" : "—",
+      "pill" : [
+        "HELPER OFFLINE",
+        "orange"
+      ],
+      "target" : "",
+      "uptime" : "—"
+    },
+    "protected" : {
+      "avg" : "9.9 ms",
+      "awdl" : [
+        "Down",
+        "green"
+      ],
+      "blocks" : "3 · last 2m ago",
+      "error" : null,
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "jitter" : "1.2 ms",
+      "loss" : [
+        "0%",
+        "label"
+      ],
+      "max" : "46 ms",
+      "now" : "12 ms",
+      "pill" : [
+        "PROTECTED",
+        "green"
+      ],
+      "target" : "1.1.1.1",
+      "uptime" : "1h 02m 05s"
+    },
+    "protected_games" : {
+      "avg" : "3.5 ms",
+      "awdl" : [
+        "Down",
+        "green"
+      ],
+      "blocks" : "7",
+      "error" : null,
+      "guard_enabled" : true,
+      "guard_on" : true,
+      "jitter" : "0.0 ms",
+      "loss" : [
+        "2%",
+        "red"
+      ],
+      "max" : "10.0 ms",
+      "now" : "9.9 ms",
+      "pill" : [
+        "PROTECTED",
+        "green"
+      ],
+      "target" : "8.8.8.8",
+      "uptime" : "0h 00m 59s"
+    }
+  },
+  "pingsaved_results" : {
+    "big" : {
+      "cells" : [
+        [
+          "20 ms",
+          "10 ms",
+          [
+            "10 ms less",
+            "green"
+          ]
+        ],
+        [
+          "15 ms",
+          "9.0 ms",
+          [
+            "6 ms less",
+            "green"
+          ]
+        ],
+        [
+          "40 ms",
+          "12 ms",
+          [
+            "28 ms less",
+            "green"
+          ]
+        ],
+        [
+          "80 ms",
+          "20 ms",
+          [
+            "60 ms less",
+            "green"
+          ]
+        ],
+        [
+          "5.5 ms",
+          "1.2 ms",
+          [
+            "4 ms less",
+            "green"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "5",
+          "1",
+          [
+            "4 fewer",
+            "green"
+          ]
+        ]
+      ],
+      "headline" : "Blocking AWDL cut your p95 ping by 28 ms and removed 4 spikes.",
+      "rows" : [
+        {
+          "_color.saved" : "green",
+          "a95" : "40 ms",
+          "b95" : "12 ms",
+          "len" : "30s",
+          "saved" : "28 ms less",
+          "spikes" : "5 → 1",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "insufficient" : {
+      "cells" : [
+        [
+          "10 ms",
+          "9.0 ms",
+          [
+            "1 ms less",
+            "green"
+          ]
+        ],
+        [
+          "10 ms",
+          "9.0 ms",
+          [
+            "1 ms less",
+            "green"
+          ]
+        ],
+        [
+          "10 ms",
+          "9.0 ms",
+          [
+            "1 ms less",
+            "green"
+          ]
+        ],
+        [
+          "10 ms",
+          "9.0 ms",
+          [
+            "1 ms less",
+            "green"
+          ]
+        ],
+        [
+          "0.0 ms",
+          "0.0 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0",
+          "0",
+          [
+            "no change",
+            "secondary"
+          ]
+        ]
+      ],
+      "headline" : "The last test didn't collect enough probes. Check the ping target and try again.",
+      "rows" : [
+        {
+          "_color.saved" : "green",
+          "a95" : "10 ms",
+          "b95" : "9.0 ms",
+          "len" : "2s",
+          "saved" : "1 ms less",
+          "spikes" : "0 → 0",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "no_diff" : {
+      "cells" : [
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "11 ms",
+          "11 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "20 ms",
+          "20 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "1.0 ms",
+          "1.0 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0",
+          "0",
+          [
+            "no change",
+            "secondary"
+          ]
+        ]
+      ],
+      "headline" : "No measurable difference this time. AWDL may have been idle; try again while gaming or streaming.",
+      "rows" : [
+        {
+          "_color.saved" : "secondary",
+          "a95" : "12 ms",
+          "b95" : "12 ms",
+          "len" : "2m 00s",
+          "saved" : "no change",
+          "spikes" : "0 → 0",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "none" : {
+      "cells" : [
+        [
+          "—",
+          "—",
+          [
+            "—",
+            "secondary"
+          ]
+        ],
+        [
+          "—",
+          "—",
+          [
+            "—",
+            "secondary"
+          ]
+        ],
+        [
+          "—",
+          "—",
+          [
+            "—",
+            "secondary"
+          ]
+        ],
+        [
+          "—",
+          "—",
+          [
+            "—",
+            "secondary"
+          ]
+        ],
+        [
+          "—",
+          "—",
+          [
+            "—",
+            "secondary"
+          ]
+        ],
+        [
+          "—",
+          "—",
+          [
+            "—",
+            "secondary"
+          ]
+        ],
+        [
+          "—",
+          "—",
+          [
+            "—",
+            "secondary"
+          ]
+        ]
+      ],
+      "headline" : "No test yet. Pick a length and press Run Test.",
+      "rows" : [
+
+      ]
+    },
+    "one_spike" : {
+      "cells" : [
+        [
+          "20 ms",
+          "10 ms",
+          [
+            "10 ms less",
+            "green"
+          ]
+        ],
+        [
+          "15 ms",
+          "9.0 ms",
+          [
+            "6 ms less",
+            "green"
+          ]
+        ],
+        [
+          "40 ms",
+          "12 ms",
+          [
+            "28 ms less",
+            "green"
+          ]
+        ],
+        [
+          "80 ms",
+          "20 ms",
+          [
+            "60 ms less",
+            "green"
+          ]
+        ],
+        [
+          "5.5 ms",
+          "1.2 ms",
+          [
+            "4 ms less",
+            "green"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "2",
+          "1",
+          [
+            "1 fewer",
+            "green"
+          ]
+        ]
+      ],
+      "headline" : "Blocking AWDL cut your p95 ping by 28 ms and removed 1 spike.",
+      "rows" : [
+        {
+          "_color.saved" : "green",
+          "a95" : "40 ms",
+          "b95" : "12 ms",
+          "len" : "15s",
+          "saved" : "28 ms less",
+          "spikes" : "2 → 1",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "spikes_only" : {
+      "cells" : [
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "11 ms",
+          "11 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "50 ms",
+          "20 ms",
+          [
+            "30 ms less",
+            "green"
+          ]
+        ],
+        [
+          "3.0 ms",
+          "1.0 ms",
+          [
+            "2 ms less",
+            "green"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "3",
+          "0",
+          [
+            "3 fewer",
+            "green"
+          ]
+        ]
+      ],
+      "headline" : "Blocking AWDL removed 3 latency spikes; p95 stayed about the same.",
+      "rows" : [
+        {
+          "_color.saved" : "secondary",
+          "a95" : "12 ms",
+          "b95" : "12 ms",
+          "len" : "1m 00s",
+          "saved" : "no change",
+          "spikes" : "3 → 0",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "spikes_only_one" : {
+      "cells" : [
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "11 ms",
+          "11 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "0 ms less",
+            "secondary"
+          ]
+        ],
+        [
+          "50 ms",
+          "20 ms",
+          [
+            "30 ms less",
+            "green"
+          ]
+        ],
+        [
+          "3.0 ms",
+          "1.0 ms",
+          [
+            "2 ms less",
+            "green"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "1",
+          "0",
+          [
+            "1 fewer",
+            "green"
+          ]
+        ]
+      ],
+      "headline" : "Blocking AWDL removed 1 latency spike; p95 stayed about the same.",
+      "rows" : [
+        {
+          "_color.saved" : "green",
+          "a95" : "12 ms",
+          "b95" : "12 ms",
+          "len" : "1m 00s",
+          "saved" : "0 ms less",
+          "spikes" : "1 → 0",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "tiny" : {
+      "cells" : [
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "11 ms",
+          "11 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "20 ms",
+          "20 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "1.0 ms",
+          "1.0 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0",
+          "0",
+          [
+            "no change",
+            "secondary"
+          ]
+        ]
+      ],
+      "headline" : "No measurable difference this time. AWDL may have been idle; try again while gaming or streaming.",
+      "rows" : [
+        {
+          "_color.saved" : "secondary",
+          "a95" : "12 ms",
+          "b95" : "12 ms",
+          "len" : "30s",
+          "saved" : "no change",
+          "spikes" : "0 → 0",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "two" : {
+      "cells" : [
+        [
+          "12 ms",
+          "12 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "11 ms",
+          "11 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "12 ms",
+          "14 ms",
+          [
+            "2 ms more",
+            "orange"
+          ]
+        ],
+        [
+          "20 ms",
+          "20 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "1.0 ms",
+          "1.0 ms",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0.0%",
+          "0.0%",
+          [
+            "no change",
+            "secondary"
+          ]
+        ],
+        [
+          "0",
+          "1",
+          [
+            "1 more",
+            "orange"
+          ]
+        ]
+      ],
+      "headline" : "No measurable difference this time. AWDL may have been idle; try again while gaming or streaming.",
+      "rows" : [
+        {
+          "_color.saved" : "orange",
+          "a95" : "12 ms",
+          "b95" : "14 ms",
+          "len" : "30s",
+          "saved" : "2 ms more",
+          "spikes" : "0 → 1",
+          "when" : "<clock>"
+        },
+        {
+          "_color.saved" : "green",
+          "a95" : "33 ms",
+          "b95" : "11 ms",
+          "len" : "5m 00s",
+          "saved" : "22 ms less",
+          "spikes" : "7 → 0",
+          "when" : "<clock>"
+        }
+      ]
+    },
+    "worse" : {
+      "cells" : [
+        [
+          "—",
+          "15 ms",
+          [
+            "—",
+            "secondary"
+          ]
+        ],
+        [
+          "9.0 ms",
+          "14 ms",
+          [
+            "5 ms more",
+            "orange"
+          ]
+        ],
+        [
+          "10 ms",
+          "20 ms",
+          [
+            "10 ms more",
+            "orange"
+          ]
+        ],
+        [
+          "20 ms",
+          "40 ms",
+          [
+            "20 ms more",
+            "orange"
+          ]
+        ],
+        [
+          "1.0 ms",
+          "4.0 ms",
+          [
+            "3 ms more",
+            "orange"
+          ]
+        ],
+        [
+          "1.0%",
+          "3.5%",
+          [
+            "2.5 pts more",
+            "orange"
+          ]
+        ],
+        [
+          "0",
+          "2",
+          [
+            "2 more",
+            "orange"
+          ]
+        ]
+      ],
+      "headline" : "No measurable difference this time. AWDL may have been idle; try again while gaming or streaming.",
+      "rows" : [
+        {
+          "_color.saved" : "orange",
+          "a95" : "10 ms",
+          "b95" : "20 ms",
+          "len" : "30s",
+          "saved" : "10 ms more",
+          "spikes" : "0 → 2",
+          "when" : "<clock>"
+        }
+      ]
+    }
+  },
+  "pingsaved_status" : {
+    "active_error" : {
+      "cancel_hidden" : true,
+      "length_enabled" : true,
+      "phase" : "",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : true,
+      "run_hidden" : false
+    },
+    "active_nosummary" : {
+      "cancel_hidden" : true,
+      "length_enabled" : true,
+      "phase" : "",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : true,
+      "run_hidden" : false
+    },
+    "measuring_allow" : {
+      "cancel_hidden" : false,
+      "length_enabled" : false,
+      "phase" : "Phase 1 of 2: AWDL allowed · 1m 15s left",
+      "progress" : 0.375,
+      "progress_hidden" : false,
+      "run_enabled" : true,
+      "run_hidden" : true
+    },
+    "measuring_block" : {
+      "cancel_hidden" : false,
+      "length_enabled" : false,
+      "phase" : "a test is already running",
+      "progress" : 0.91666666666666663,
+      "progress_hidden" : false,
+      "run_enabled" : true,
+      "run_hidden" : true
+    },
+    "missing" : {
+      "cancel_hidden" : true,
+      "length_enabled" : true,
+      "phase" : "bad target name",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : true,
+      "run_hidden" : false
+    },
+    "off" : {
+      "cancel_hidden" : true,
+      "length_enabled" : true,
+      "phase" : "",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : true,
+      "run_hidden" : false
+    },
+    "off_down" : {
+      "cancel_hidden" : true,
+      "length_enabled" : true,
+      "phase" : "",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : true,
+      "run_hidden" : false
+    },
+    "offline" : {
+      "cancel_hidden" : true,
+      "length_enabled" : false,
+      "phase" : "Helper offline",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : false,
+      "run_hidden" : false
+    },
+    "protected" : {
+      "cancel_hidden" : true,
+      "length_enabled" : true,
+      "phase" : "",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : true,
+      "run_hidden" : false
+    },
+    "protected_games" : {
+      "cancel_hidden" : true,
+      "length_enabled" : true,
+      "phase" : "",
+      "progress" : 0,
+      "progress_hidden" : true,
+      "run_enabled" : true,
+      "run_hidden" : false
+    }
+  }
+}
