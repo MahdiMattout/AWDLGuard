@@ -298,6 +298,18 @@ struct PingSavedControls {
     }
 }
 
+// Spots the end of an A/B test in successive STATUS replies, so the app fetches
+// its result whether or not the dashboard was on screen at that moment.
+struct TestEndWatcher {
+    private var last: String?
+
+    // True once per test: for the first idle status after one showing a test running.
+    mutating func ended(phase: String?) -> Bool {
+        defer { last = phase }
+        return (last ?? "idle") != "idle" && phase == "idle"
+    }
+}
+
 struct PingSavedResults {
     struct Metric {
         enum Kind { case ms, percent, count }
