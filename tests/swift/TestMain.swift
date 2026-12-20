@@ -52,6 +52,7 @@ enum AppTests {
         registerFormatTests(t)
         registerBridgeTests(t)
         registerGoldenTests(t, fx)
+        registerRegressionTests(t)
         exit(t.run(only: args.count > 3 ? args[3] : nil))
     }
 }

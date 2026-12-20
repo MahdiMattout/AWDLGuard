@@ -253,3 +253,37 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
         }
     }
 }
+
+// Bugs found after the move to Swift, one test (or more) per GitHub issue.
+func registerRegressionTests(_ t: Tests) {
+    func status(_ json: String) -> DaemonStatus? { Reply.decode(DaemonStatus.self, from: Data(json.utf8)) }
+    // STATUS from a helper older than 0.2 (no version, no abtest), as seen in the wild.
+    let oldHelper = """
+        {"ok": true, "guard": true, "awdl": "down", "blocks": 8, "last_block": 1797797876, "uptime": 25747,
+         "target": "1.1.1.1", "error": "", "command_error": "", "stats": {"last": 30.57, "avg": 23.56,
+         "min": 16.05, "max": 34.99, "jitter": 5.04, "loss": 0.0}, "samples": [24.79, 22.99, 25.88]}
+        """
+
+    t.add("issue_11_run_test_needs_a_helper_with_ab_tests") {
+        let tooOld = "Update the AWDLGuard helper to run A/B tests: open the menu bar icon and follow its prompt."
+        guard let old = status(oldHelper) else { return t.check(false, "old helper STATUS did not decode") }
+        let p = PingSavedControls(status: old)
+        t.expect(p.runEnabled, false)
+        t.expect(p.lengthEnabled, false)
+        t.expect(p.runHidden, false)
+        t.expect(p.cancelHidden, true)
+        t.expect(p.phase, tooOld)
+
+        // Its reply to ABTEST START: the raw "unknown command" is replaced by what to do.
+        let rejected = status(oldHelper.replacingOccurrences(of: "\"command_error\": \"\"",
+                                                             with: "\"command_error\": \"unknown command\""))
+        t.expect(rejected?.commandError, "unknown command")
+        t.expect(PingSavedControls(status: rejected).phase, tooOld)
+
+        // A helper that has A/B tests keeps Run Test enabled.
+        let current = status(oldHelper.replacingOccurrences(of: "\"ok\": true,",
+            with: "\"ok\": true, \"version\": \"0.4.0\", \"abtest\": {\"phase\": \"idle\", \"remaining\": 0, \"seconds\": 0},"))
+        t.expect(PingSavedControls(status: current).runEnabled, true)
+        t.expect(PingSavedControls(status: current).phase, "")
+    }
+}
