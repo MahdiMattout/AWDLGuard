@@ -8,10 +8,20 @@ app, see the [README](../README.md).
 | Piece | Language | Runs as | Job |
 |---|---|---|---|
 | `awdlguardd` | C++20 | root, via launchd | Listens on a `PF_ROUTE` socket for `RTM_IFINFO` events and clears `IFF_UP` on `awdl0` (`ioctl SIOCSIFFLAGS`) the instant macOS re-enables it, with a 2 s sweep as a safety net. Pings a target once a second (ICMP) and keeps 24 hours of per-minute latency, a log of blocked re-enables, game and streaming sessions (spotted by process name every 2 s) and A/B test results. |
-| `AWDLGuard.app` | Objective-C++ over the C++ core | the user, in the menu bar | Polls the daemon every second over `/var/run/awdlguard.sock` and shows guard state, `awdl0` state, blocked re-enables, a 2-minute latency graph and avg / jitter / max / loss. **Open Dashboard** opens the desktop window. |
+| `AWDLGuard.app` | Swift: SwiftUI views and Swift Charts in an AppKit shell, over the C++ core | the user, in the menu bar | Polls the daemon every second over `/var/run/awdlguard.sock` and shows guard state, `awdl0` state, blocked re-enables, a 2-minute latency graph and avg / jitter / max / loss. **Open Dashboard** opens the desktop window. |
 
 When the daemon stops (or the guard is switched off) it brings `awdl0` back up, so
 AirDrop, Sidecar and Universal Control work again.
+
+The app's code:
+
+- `src/app/Logic/`: decoding the daemon's replies and working out what every screen
+  shows (texts, colours, which controls are enabled). No UI code, so it is tested.
+- `src/app/UI/`: the menu bar item, popover, dashboard window and alerts (AppKit), the
+  panel and tabs (SwiftUI), the latency graphs (Swift Charts) and the tables (`NSTableView`,
+  for right-aligned headers on macOS 13).
+- `src/bridge/`: a plain C interface to the C++ core (IPC, helper state, `nettop`
+  sampling, game names), imported into Swift as the `AWDLBridge` module.
 
 Settings (guard on/off, ping target) persist in
 `/Library/Application Support/AWDLGuard/config`; the last 20 A/B results and 50 game
@@ -38,8 +48,10 @@ app's, the app offers **Update Helper**. **⋯ → Uninstall Helper…** runs
 
 ## Build
 
-Needs the Xcode command line tools and CMake 3.24+. Builds universal binaries
-(Apple silicon + Intel) for macOS 13+.
+Needs the Xcode command line tools (Swift 5.9 or later) and CMake 3.24+. Builds
+universal binaries (Apple silicon + Intel) for macOS 13+. CMake's Makefile generator
+can't compile Swift, so `CMakeLists.txt` runs `swiftc` once per architecture, joins the
+two with `lipo` and assembles `AWDLGuard.app` itself.
 
 ```bash
 cmake -S . -B build && cmake --build build --parallel
@@ -92,6 +104,9 @@ ctest --test-dir build --output-on-failure
 - `daemon_tests` (`tests/daemon_tests.cpp`): runs the real `awdlguardd` on a temporary
   socket and config and drives it through the socket protocol, including a full A/B test
   and a stand-in game process (`tests/fake_game.cpp`, built as `RobloxPlayer`).
+- `app_tests` (`tests/swift/`): the app's logic and C bridge. Feeds the daemon replies
+  in `tests/swift/fixtures/replies.json` to every screen and compares what it would show
+  with `tests/swift/fixtures/golden.json`, recorded from v0.3.0's screens.
 - `helper_scripts` (`tests/helper_scripts_test.sh`): checks the helper bundled in the app
   and runs its install and uninstall scripts against a temporary prefix, including an
   install from a quarantined (downloaded) copy of the app.
@@ -99,8 +114,8 @@ ctest --test-dir build --output-on-failure
 - `release` (`tests/release_test.sh`): the release tag check and release notes.
 - `architectures` (`tests/archs_test.sh`): every shipped binary is universal and the
   daemon starts as either architecture.
-- `unit_tests_intel`, `daemon_tests_intel`: the two suites again as Intel code under
-  Rosetta (`tests/run_intel.sh`); skipped on a Mac without Rosetta.
+- `unit_tests_intel`, `daemon_tests_intel`, `app_tests_intel`: the same suites again as
+  Intel code under Rosetta (`tests/run_intel.sh`); skipped on a Mac without Rosetta.
 
 Changes go through the `change-workflow` skill
 (`.claude/skills/change-workflow/SKILL.md`): branch, test first, full suite green, PR.

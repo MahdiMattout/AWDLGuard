@@ -10,11 +10,10 @@ if(NOT CMAKE_OSX_ARCHITECTURES OR CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
 endif()
 set(CMAKE_OSX_DEPLOYMENT_TARGET 13.0 CACHE STRING "Minimum macOS version")
 
-project(AWDLGuard VERSION 0.3.0 LANGUAGES CXX OBJCXX)
+project(AWDLGuard VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OBJCXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
@@ -41,39 +40,62 @@ add_library(awdlcore STATIC
 target_include_directories(awdlcore PUBLIC src/core)
 target_compile_options(awdlcore PRIVATE ${WARNINGS})
 
+# Plain C view of the core for the Swift app (imported as module AWDLBridge).
+add_library(awdlbridge STATIC src/bridge/awdl_bridge.cpp)
+target_link_libraries(awdlbridge PUBLIC awdlcore)
+target_compile_options(awdlbridge PRIVATE ${WARNINGS})
+
+# Swift. CMake's Makefile generators can't compile Swift, so swiftc builds one
+# binary per architecture and lipo joins them (universal, like the C++ targets).
+execute_process(COMMAND xcrun --sdk macosx --show-sdk-path
+                OUTPUT_VARIABLE MACOS_SDK OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+set(SWIFT_FLAGS -swift-version 5 -sdk ${MACOS_SDK} -parse-as-library -I ${CMAKE_SOURCE_DIR}/src/bridge)
+file(GLOB APP_LOGIC_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/app/Logic/*.swift)
+file(GLOB APP_UI_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/app/UI/*.swift)
+
+# add_swift_executable(<target> OUTPUT <file> SOURCES <.swift...> [FLAGS <swiftc flags...>])
+# Links awdlbridge and awdlcore.
+function(add_swift_executable name)
+  cmake_parse_arguments(ARG "" "OUTPUT" "SOURCES;FLAGS" ${ARGN})
+  set(slices)
+  foreach(arch IN LISTS CMAKE_OSX_ARCHITECTURES)
+    set(slice ${CMAKE_BINARY_DIR}/swift/${name}-${arch})
+    add_custom_command(OUTPUT ${slice}
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/swift
+      COMMAND xcrun swiftc ${SWIFT_FLAGS} ${ARG_FLAGS}
+              -target ${arch}-apple-macos${CMAKE_OSX_DEPLOYMENT_TARGET} -module-name ${name}
+              ${ARG_SOURCES} $<TARGET_FILE:awdlbridge> $<TARGET_FILE:awdlcore> -lc++ -o ${slice}
+      DEPENDS ${ARG_SOURCES} awdlbridge awdlcore ${CMAKE_SOURCE_DIR}/src/bridge/awdl_bridge.h
+              ${CMAKE_SOURCE_DIR}/src/bridge/module.modulemap
+      COMMENT "Compiling ${name} (Swift, ${arch})"
+      VERBATIM)
+    list(APPEND slices ${slice})
+  endforeach()
+  add_custom_command(OUTPUT ${ARG_OUTPUT}
+    COMMAND lipo -create ${slices} -output ${ARG_OUTPUT}
+    DEPENDS ${slices}
+    COMMENT "Linking universal ${name}"
+    VERBATIM)
+  add_custom_target(${name} ALL DEPENDS ${ARG_OUTPUT})
+endfunction()
+
 # Root daemon, run by launchd.
 add_executable(awdlguardd src/daemon/main.cpp)
 target_link_libraries(awdlguardd PRIVATE awdlcore)
 target_compile_options(awdlguardd PRIVATE ${WARNINGS})
 
-# Menu bar dashboard app.
-add_executable(AWDLGuard MACOSX_BUNDLE
-  src/app/main.mm
-  src/app/AppDelegate.mm
-  src/app/DashboardViewController.mm
-  src/app/GraphView.mm
-  src/app/HelperManager.mm
-  src/app/AGTable.mm
-  src/app/AGUI.mm
-  src/app/ActivityTab.mm
-  src/app/AppsTab.mm
-  src/app/DashboardWindowController.mm
-  src/app/HistoryGraphView.mm
-  src/app/LatencyTab.mm
-  src/app/OverviewTab.mm
-  src/app/PingSavedTab.mm
-)
-set_target_properties(AWDLGuard PROPERTIES
-  MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/resources/Info.plist.in
-  MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
-  MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
-)
-target_compile_options(AWDLGuard PRIVATE -fobjc-arc -Wall -Wextra)
-target_link_libraries(AWDLGuard PRIVATE awdlcore "-framework Cocoa" "-framework ServiceManagement")
+# Menu bar dashboard app: SwiftUI views in an AppKit shell, all Swift. The
+# bundle is put together here because the Makefile generators can't build Swift.
+set(APP_BUNDLE ${CMAKE_BINARY_DIR}/AWDLGuard.app)
+set(APP_BINARY ${CMAKE_BINARY_DIR}/swift/AWDLGuard)
+add_swift_executable(AWDLGuard OUTPUT ${APP_BINARY} SOURCES ${APP_LOGIC_SOURCES} ${APP_UI_SOURCES} FLAGS -O)
+set(MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION})
+set(MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+configure_file(resources/Info.plist.in ${CMAKE_BINARY_DIR}/Info.plist)
 
 # Embed the daemon, its launchd job and the install scripts in the app (the app
 # installs the helper itself), then ad-hoc sign the helper and the bundle.
-set(HELPER_DIR "$<TARGET_BUNDLE_CONTENT_DIR:AWDLGuard>/Resources/helper")
+set(HELPER_DIR ${APP_BUNDLE}/Contents/Resources/helper)
 set(HELPER_STAMP ${CMAKE_BINARY_DIR}/app_bundle.stamp)
 set(HELPER_FILES
   ${CMAKE_SOURCE_DIR}/launchd/local.awdlguard.daemon.plist
@@ -81,24 +103,26 @@ set(HELPER_FILES
   ${CMAKE_SOURCE_DIR}/scripts/helper/uninstall-helper.sh
 )
 add_custom_command(OUTPUT ${HELPER_STAMP}
-  COMMAND ${CMAKE_COMMAND} -E rm -rf ${HELPER_DIR}
-  COMMAND ${CMAKE_COMMAND} -E make_directory ${HELPER_DIR}
+  COMMAND ${CMAKE_COMMAND} -E rm -rf ${APP_BUNDLE}
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${APP_BUNDLE}/Contents/MacOS ${HELPER_DIR}
+  COMMAND install -m 755 ${APP_BINARY} ${APP_BUNDLE}/Contents/MacOS/AWDLGuard
+  COMMAND install -m 644 ${CMAKE_BINARY_DIR}/Info.plist ${APP_BUNDLE}/Contents/Info.plist
   COMMAND install -m 755 $<TARGET_FILE:awdlguardd> ${HELPER_DIR}/awdlguardd
   COMMAND install -m 644 ${CMAKE_SOURCE_DIR}/launchd/local.awdlguard.daemon.plist ${HELPER_DIR}/
   COMMAND install -m 755 ${CMAKE_SOURCE_DIR}/scripts/helper/install-helper.sh
           ${CMAKE_SOURCE_DIR}/scripts/helper/uninstall-helper.sh ${HELPER_DIR}/
   COMMAND codesign --force --sign - --timestamp=none ${HELPER_DIR}/awdlguardd
-  COMMAND codesign --force --sign - --timestamp=none $<TARGET_BUNDLE_DIR:AWDLGuard>
+  COMMAND codesign --force --sign - --timestamp=none ${APP_BUNDLE}
   COMMAND ${CMAKE_COMMAND} -E touch ${HELPER_STAMP}
-  DEPENDS AWDLGuard awdlguardd ${HELPER_FILES}
-  COMMENT "Embedding helper in AWDLGuard.app and signing it"
+  DEPENDS AWDLGuard ${APP_BINARY} ${CMAKE_BINARY_DIR}/Info.plist awdlguardd ${HELPER_FILES}
+  COMMENT "Assembling AWDLGuard.app with its helper and signing it"
   VERBATIM)
 add_custom_target(app_bundle ALL DEPENDS ${HELPER_STAMP})
 
 # Drag-to-Applications disk image: cmake --build build --target dmg
 set(DMG_PATH ${CMAKE_BINARY_DIR}/AWDLGuard-${PROJECT_VERSION}.dmg)
 add_custom_target(dmg
-  COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh $<TARGET_BUNDLE_DIR:AWDLGuard> ${DMG_PATH}
+  COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh ${APP_BUNDLE} ${DMG_PATH}
   DEPENDS app_bundle
   COMMENT "Building ${DMG_PATH}"
   VERBATIM)
@@ -131,12 +155,22 @@ if(AWDLGUARD_BUILD_TESTS)
   set_tests_properties(daemon_tests PROPERTIES TIMEOUT 120)
 
   add_test(NAME helper_scripts
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/helper_scripts_test.sh $<TARGET_BUNDLE_DIR:AWDLGuard>)
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/helper_scripts_test.sh ${APP_BUNDLE})
   set_tests_properties(helper_scripts PROPERTIES TIMEOUT 60)
 
   add_test(NAME dmg
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/dmg_test.sh ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh $<TARGET_BUNDLE_DIR:AWDLGuard>)
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/dmg_test.sh ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh ${APP_BUNDLE})
   set_tests_properties(dmg PROPERTIES TIMEOUT 180)
+
+  # The app's logic: what each screen shows, pinned by tests/swift/fixtures/golden.json.
+  set(APP_TESTS ${CMAKE_BINARY_DIR}/swift/app_tests)  # not build/app_tests: make would confuse it with the target
+  file(GLOB APP_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/tests/swift/*.swift)
+  add_swift_executable(app_tests OUTPUT ${APP_TESTS} SOURCES ${APP_LOGIC_SOURCES} ${APP_TEST_SOURCES} FLAGS -Onone)
+  set(SWIFT_FIXTURES ${CMAKE_SOURCE_DIR}/tests/swift/fixtures/replies.json ${CMAKE_SOURCE_DIR}/tests/swift/fixtures/golden.json)
+  add_test(NAME app_tests COMMAND ${APP_TESTS} ${SWIFT_FIXTURES})
+  set_tests_properties(app_tests PROPERTIES TIMEOUT 60)
+  add_test(NAME app_tests_intel COMMAND bash ${CMAKE_SOURCE_DIR}/tests/run_intel.sh ${APP_TESTS} ${SWIFT_FIXTURES})
+  set_tests_properties(app_tests_intel PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 
   add_test(NAME release
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/release_test.sh ${CMAKE_SOURCE_DIR} ${PROJECT_VERSION})
@@ -145,7 +179,7 @@ if(AWDLGUARD_BUILD_TESTS)
   # The release is universal: check every shipped binary has both halves, and
   # run the suites again as Intel code under Rosetta (skipped without it).
   add_test(NAME architectures
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/archs_test.sh $<TARGET_BUNDLE_DIR:AWDLGuard> $<TARGET_FILE:awdlguardd>)
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/archs_test.sh ${APP_BUNDLE} $<TARGET_FILE:awdlguardd>)
   set_tests_properties(architectures PROPERTIES TIMEOUT 60)
   add_test(NAME unit_tests_intel
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/run_intel.sh $<TARGET_FILE:unit_tests>)

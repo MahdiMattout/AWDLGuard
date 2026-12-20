@@ -1,7 +1,7 @@
 # AWDLGuard
 
 macOS tool (universal: Apple silicon + Intel): a C++20 root daemon (`awdlguardd`) that keeps
-`awdl0` down, plus an Objective-C++ menu bar dashboard (`AWDLGuard.app`). README.md is for
+`awdl0` down, plus a Swift (SwiftUI + AppKit) menu bar dashboard (`AWDLGuard.app`). README.md is for
 users (download, install, use); internals, build, tests and releases are in docs/DEVELOPMENT.md.
 
 **Every change follows the `change-workflow` skill** (`.claude/skills/change-workflow/SKILL.md`):
