@@ -23,6 +23,7 @@ std::vector<NetUsage> parse_nettop(const std::string& csv);
 std::vector<NetUsage> aggregate_by_process(const std::vector<NetUsage>& rows);
 
 // Runs nettop for one interval of `seconds` and parses it; nullopt if it fails.
-std::optional<std::vector<NetUsage>> sample_net_usage(int seconds = 1);
+// `nettop` is the binary to run (tests pass a stand-in).
+std::optional<std::vector<NetUsage>> sample_net_usage(int seconds = 1, const char* nettop = "/usr/bin/nettop");
 
 }  // namespace awdl

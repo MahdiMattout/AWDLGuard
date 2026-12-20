@@ -14,12 +14,14 @@
 #include "stats.hpp"
 #include "test.hpp"
 
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
 #include <sstream>
 #include <string>
 
@@ -534,6 +536,26 @@ TEST(nettop_sample_runs) {
     const auto rows = awdl::sample_net_usage(1);
     REQUIRE(rows.has_value());
     CHECK(!rows->empty());
+}
+
+// nettop takes about 5 s however short the sample (macOS 26). A run that is a
+// little slower than that must still be read, not reported as a failure.
+TEST(nettop_sample_waits_for_a_slow_nettop) {
+    char dir[] = "/tmp/awdlg-nettop.XXXXXX";
+    REQUIRE(::mkdtemp(dir) != nullptr);
+    const std::string fake = std::string(dir) + "/nettop";
+    {
+        std::ofstream f(fake);
+        f << "#!/bin/sh\nsleep 7\nprintf ',bytes_in,bytes_out,\\nGeForceNOWStream.20,5000,200,\\n'\n";
+    }
+    ::chmod(fake.c_str(), 0755);
+    const auto rows = awdl::sample_net_usage(1, fake.c_str());
+    ::unlink(fake.c_str());
+    ::rmdir(dir);
+    REQUIRE(rows.has_value());
+    REQUIRE(rows->size() == 1);
+    CHECK((*rows)[0].process == "GeForceNOWStream");
+    CHECK((*rows)[0].bytes_in == 5000);
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }
