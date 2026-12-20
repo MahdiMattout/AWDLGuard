@@ -56,6 +56,10 @@ blocked for the same time, and shows the difference. Spikes and the p95 (your pi
 in the worst 5% of moments) are where it matters most. Your Block AWDL setting is
 restored when the test ends.
 
+While a test runs, the ping target can't be changed, and switching Block AWDL takes
+effect when the test ends. If your Mac sleeps during a test, the test is discarded:
+run it again.
+
 ### What's off while AWDL is blocked
 
 AirDrop, AirPlay to Mac, Sidecar, Universal Control, Continuity Camera and iPhone
