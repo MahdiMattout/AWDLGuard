@@ -126,10 +126,14 @@ ctest --test-dir build --output-on-failure
   `nettop` parsing and sampling, interface control, pinger, IPC).
 - `daemon_tests` (`tests/daemon_tests.cpp`): runs the real `awdlguardd` on a temporary
   socket and config and drives it through the socket protocol, including a full A/B test
-  and a stand-in game process (`tests/fake_game.cpp`, built as `RobloxPlayer`).
+  and a stand-in game process (`tests/fake_game.cpp`, built as `RobloxPlayer`). Tests
+  that depend on `awdl0`'s state skip when it isn't in the state they need (and as root).
 - `app_tests` (`tests/swift/`): the app's logic and C bridge. Feeds the daemon replies
   in `tests/swift/fixtures/replies.json` to every screen and compares what it would show
-  with `tests/swift/fixtures/golden.json`, recorded from v0.3.0's screens.
+  with `tests/swift/fixtures/golden.json`, recorded from v0.3.0's screens. A change that
+  is meant to alter a screen updates `golden.json` and says which values in its PR.
+  Tests for bugs reported as GitHub issues are named `issue_<number>_…`
+  (`registerRegressionTests`; daemon and core ones sit next to the related tests).
 - `helper_scripts` (`tests/helper_scripts_test.sh`): checks the helper bundled in the app
   and runs its install and uninstall scripts against a temporary prefix, including an
   install from a quarantined (downloaded) copy of the app.
@@ -146,6 +150,8 @@ ctest --test-dir build --output-on-failure
 
 Changes go through the `change-workflow` skill
 (`.claude/skills/change-workflow/SKILL.md`): branch, test first, full suite green, PR.
+To work through bugs one issue and one PR at a time, use the `improve-loop` skill
+(`.claude/skills/improve-loop/SKILL.md`).
 
 ## CI and releases
 
