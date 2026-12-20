@@ -24,7 +24,7 @@ struct MenuPanel: View {
                 Text(info.pill).font(.system(size: 11, weight: .semibold))
             }
 
-            if let banner = model.helperBanner { bannerView(banner) }
+            if let banner = model.helperBanner { HelperBannerView(banner: banner, action: actions.installHelper) }
 
             row("Block AWDL") {
                 Toggle("Block AWDL", isOn: Binding(get: { info.guardOn },
@@ -119,15 +119,4 @@ struct MenuPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func bannerView(_ banner: HelperBanner) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(banner.text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
-            if let button = banner.button {
-                Button(button, action: actions.installHelper).keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .systemOrange).opacity(0.15)))
-    }
 }
