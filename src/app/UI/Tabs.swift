@@ -145,7 +145,8 @@ struct PingSavedTab: View {
                 if !controls.progressHidden {
                     ProgressView(value: controls.progress).progressViewStyle(.linear).frame(maxWidth: .infinity)
                 }
-                Text(controls.phase).font(.system(size: 12)).monospacedDigit().foregroundColor(.secondary).lineLimit(1)
+                Text(controls.phase).font(.system(size: 12)).monospacedDigit().foregroundColor(.secondary).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if controls.progressHidden { Spacer(minLength: 0) }
             }
 

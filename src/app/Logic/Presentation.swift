@@ -232,7 +232,8 @@ struct PingSavedControls {
     var progress: Double
     var phase: String
 
-    static let helperTooOld = "Update the AWDLGuard helper to run A/B tests: open the menu bar icon and follow its prompt."
+    // Points at the helper notice the dashboard shows above the tabs.
+    static let helperTooOld = "This helper is too old for A/B tests: see the notice above to update it."
 
     init(status: DaemonStatus?) {
         let online = status != nil
