@@ -353,7 +353,7 @@ struct PingSavedResults {
         }
         let d = x - y
         let noise = m.kind == .percent ? 0.05 : 0.5
-        let tone: Tone = d > noise ? .green : d < -noise ? .orange : .secondary
+        let tone: Tone = d >= noise ? .green : d <= -noise ? .orange : .secondary  // as Fmt.saved rounds: 0.5 ms is "1 ms less"
         switch m.kind {
         case .ms:
             return Styled(Fmt.saved(d), tone)

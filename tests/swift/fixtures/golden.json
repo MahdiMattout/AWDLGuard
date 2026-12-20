@@ -17,7 +17,7 @@
       "total" : "—"
     },
     "some" : {
-      "last" : "2m ago",
+      "last" : "1m ago",
       "rows" : [
         {
           "time" : "<clock>",
@@ -563,7 +563,7 @@
         "red"
       ],
       "now" : "9.9 ms",
-      "p95" : "10.0 ms",
+      "p95" : "10 ms",
       "shield_tone" : "green",
       "subline" : "AWDL is off. 2 re-enables blocked today, 7 since the helper started 59s ago."
     }
@@ -872,7 +872,7 @@
         "2%",
         "red"
       ],
-      "max" : "10.0 ms",
+      "max" : "10 ms",
       "now" : "9.9 ms",
       "pill" : [
         "PROTECTED",
@@ -1329,8 +1329,8 @@
           "12 ms",
           "12 ms",
           [
-            "0 ms less",
-            "secondary"
+            "1 ms less",
+            "green"
           ]
         ],
         [
@@ -1373,7 +1373,7 @@
           "a95" : "12 ms",
           "b95" : "12 ms",
           "len" : "1m 00s",
-          "saved" : "0 ms less",
+          "saved" : "1 ms less",
           "spikes" : "1 → 0",
           "when" : "<clock>"
         }
