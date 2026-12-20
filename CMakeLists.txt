@@ -101,8 +101,25 @@ add_custom_command(OUTPUT ${APP_ICON}
   COMMENT "Building AppIcon.icns"
   VERBATIM)
 
+# Signing. Ad-hoc unless told otherwise (CI, GitHub releases). On a Mac where
+# scripts/make-signing-identity.sh created "AWDLGuard Local Signing", builds sign
+# with that certificate, so each build keeps the same signature on that Mac.
+set(AWDLGUARD_SIGN_IDENTITY "" CACHE STRING
+    "codesign identity for AWDLGuard.app: - for ad-hoc, a certificate name, or empty to pick")
+set(SIGN_IDENTITY "${AWDLGUARD_SIGN_IDENTITY}")
+if(NOT SIGN_IDENTITY)
+  execute_process(COMMAND security find-identity -v -p codesigning
+                  OUTPUT_VARIABLE CODESIGN_IDENTITIES ERROR_QUIET)
+  if(CODESIGN_IDENTITIES MATCHES "\"AWDLGuard Local Signing\"")
+    set(SIGN_IDENTITY "AWDLGuard Local Signing")
+  else()
+    set(SIGN_IDENTITY "-")
+  endif()
+endif()
+message(STATUS "Signing AWDLGuard.app with: ${SIGN_IDENTITY}")
+
 # Embed the daemon, its launchd job and the install scripts in the app (the app
-# installs the helper itself), then ad-hoc sign the helper and the bundle.
+# installs the helper itself), then sign the helper and the bundle.
 set(HELPER_DIR ${APP_BUNDLE}/Contents/Resources/helper)
 set(HELPER_STAMP ${CMAKE_BINARY_DIR}/app_bundle.stamp)
 set(HELPER_FILES
@@ -120,10 +137,10 @@ add_custom_command(OUTPUT ${HELPER_STAMP}
   COMMAND install -m 644 ${CMAKE_SOURCE_DIR}/launchd/local.awdlguard.daemon.plist ${HELPER_DIR}/
   COMMAND install -m 755 ${CMAKE_SOURCE_DIR}/scripts/helper/install-helper.sh
           ${CMAKE_SOURCE_DIR}/scripts/helper/uninstall-helper.sh ${HELPER_DIR}/
-  COMMAND codesign --force --sign - --timestamp=none ${HELPER_DIR}/awdlguardd
-  COMMAND codesign --force --sign - --timestamp=none ${APP_BUNDLE}
+  COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/sign-app.sh ${APP_BUNDLE} ${SIGN_IDENTITY}
   COMMAND ${CMAKE_COMMAND} -E touch ${HELPER_STAMP}
   DEPENDS AWDLGuard ${APP_BINARY} ${CMAKE_BINARY_DIR}/Info.plist ${APP_ICON} awdlguardd ${HELPER_FILES}
+          ${CMAKE_SOURCE_DIR}/scripts/sign-app.sh
   COMMENT "Assembling AWDLGuard.app with its helper and signing it"
   VERBATIM)
 add_custom_target(app_bundle ALL DEPENDS ${HELPER_STAMP})
@@ -169,6 +186,9 @@ if(AWDLGUARD_BUILD_TESTS)
 
   add_test(NAME app_icon COMMAND bash ${CMAKE_SOURCE_DIR}/tests/app_icon_test.sh ${APP_BUNDLE})
   set_tests_properties(app_icon PROPERTIES TIMEOUT 60)
+
+  add_test(NAME signing COMMAND bash ${CMAKE_SOURCE_DIR}/tests/signing_test.sh ${CMAKE_SOURCE_DIR} ${APP_BUNDLE})
+  set_tests_properties(signing PROPERTIES TIMEOUT 120)
 
   add_test(NAME dmg
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/dmg_test.sh ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh ${APP_BUNDLE})
