@@ -1,5 +1,6 @@
 #import "DashboardViewController.h"
 #import "GraphView.h"
+#import "HelperManager.h"
 
 #import <ServiceManagement/ServiceManagement.h>
 
@@ -37,6 +38,10 @@ static NSString *Ago(NSTimeInterval secs) {
     NSTextField *_targetField;
     NSTextField *_errorLabel;
     NSButton *_loginCheckbox;
+    NSView *_banner;
+    NSTextField *_bannerText;
+    NSButton *_bannerButton;
+    NSButton *_moreButton;
 }
 
 #pragma mark - Layout
@@ -96,6 +101,25 @@ static NSString *Ago(NSTimeInterval secs) {
     _pill = Label(@"…", [NSFont systemFontOfSize:11 weight:NSFontWeightSemibold], NSColor.secondaryLabelColor);
     NSStackView *header = [NSStackView stackViewWithViews:@[ title, _pill ]];
     [self addFullWidth:header];
+
+    // Helper banner (hidden while the helper is installed and current)
+    _bannerText = [NSTextField wrappingLabelWithString:@""];
+    _bannerText.font = [NSFont systemFontOfSize:12];
+    _bannerButton = [NSButton buttonWithTitle:@"Install Helper…" target:self action:@selector(installHelper:)];
+    _bannerButton.bezelColor = NSColor.controlAccentColor;
+    _bannerButton.keyEquivalent = @"\r";
+    NSStackView *bannerStack = [NSStackView stackViewWithViews:@[ _bannerText, _bannerButton ]];
+    bannerStack.orientation = NSUserInterfaceLayoutOrientationVertical;
+    bannerStack.alignment = NSLayoutAttributeLeading;
+    bannerStack.spacing = 8;
+    bannerStack.edgeInsets = NSEdgeInsetsMake(10, 10, 10, 10);
+    bannerStack.wantsLayer = YES;
+    bannerStack.layer.cornerRadius = 8;
+    bannerStack.layer.backgroundColor = [NSColor.systemOrangeColor colorWithAlphaComponent:0.15].CGColor;
+    _banner = bannerStack;
+    [self addFullWidth:_banner];
+    [_bannerText.widthAnchor constraintEqualToConstant:kWidth - 2 * kPad - 20].active = YES;
+    _banner.hidden = YES;
 
     // Guard + state rows
     _guardSwitch = [NSSwitch new];
@@ -165,9 +189,12 @@ static NSString *Ago(NSTimeInterval secs) {
     _loginCheckbox = [NSButton checkboxWithTitle:@"Open at login" target:self action:@selector(loginToggled:)];
     _loginCheckbox.font = [NSFont systemFontOfSize:12];
     [_loginCheckbox setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
-    NSButton *quit = [NSButton buttonWithTitle:@"Quit" target:NSApp action:@selector(terminate:)];
-    quit.controlSize = NSControlSizeSmall;
-    [self addFullWidth:[NSStackView stackViewWithViews:@[ _loginCheckbox, quit ]]];
+    _moreButton = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"ellipsis.circle"
+                                                      accessibilityDescription:@"More"]
+                                     target:self
+                                     action:@selector(showMoreMenu:)];
+    _moreButton.bordered = NO;
+    [self addFullWidth:[NSStackView stackViewWithViews:@[ _loginCheckbox, _moreButton ]]];
 
     self.view = root;
 }
@@ -196,6 +223,55 @@ static NSString *Ago(NSTimeInterval secs) {
     [self.view.window makeFirstResponder:nil];
 }
 
+- (void)installHelper:(id)sender {
+    if (self.onInstallHelper) self.onInstallHelper();
+}
+
+- (void)uninstallHelper:(id)sender {
+    if (self.onUninstallHelper) self.onUninstallHelper();
+}
+
+- (void)showMoreMenu:(NSButton *)sender {
+    NSMenu *menu = [NSMenu new];
+    [menu addItemWithTitle:@"Reinstall Helper…" action:@selector(installHelper:) keyEquivalent:@""].target = self;
+    [menu addItemWithTitle:@"Uninstall Helper…" action:@selector(uninstallHelper:) keyEquivalent:@""].target = self;
+    [menu addItem:NSMenuItem.separatorItem];
+    NSString *about = [NSString stringWithFormat:@"AWDLGuard %@", HelperManager.appVersion];
+    [menu addItemWithTitle:about action:nil keyEquivalent:@""].enabled = NO;
+    [menu addItemWithTitle:@"Quit AWDLGuard" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
+    [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSHeight(sender.bounds) + 4) inView:sender];
+}
+
+- (void)setHelperState:(AGHelperState)state daemonVersion:(NSString *)daemonVersion {
+    (void)self.view;
+    NSString *text = nil;
+    NSString *button = nil;
+    if (HelperManager.runningFromDiskImage && state != AGHelperStateReady) {
+        text = @"Drag AWDLGuard into your Applications folder, then open it from there to install the helper.";
+    } else if (state == AGHelperStateNotInstalled) {
+        text = @"The AWDLGuard helper isn't installed. It runs in the background as root and keeps AWDL turned off.";
+        button = @"Install Helper…";
+    } else if (state == AGHelperStateNotRunning) {
+        text = @"The helper is installed but not running.";
+        button = @"Restart Helper…";
+    } else if (state == AGHelperStateOutdated) {
+        text = [NSString stringWithFormat:@"The helper (%@) doesn't match this app (%@).",
+                                          daemonVersion.length ? daemonVersion : @"0.1", HelperManager.appVersion];
+        button = @"Update Helper…";
+    }
+    const BOOL wasHidden = _banner.hidden;
+    _banner.hidden = text == nil;
+    _bannerText.stringValue = text ?: @"";
+    _bannerButton.hidden = button == nil;
+    if (button) _bannerButton.title = button;
+    if (wasHidden != _banner.hidden) [self relayout];
+}
+
+- (void)relayout {
+    [self.view layoutSubtreeIfNeeded];
+    self.preferredContentSize = self.view.fittingSize;
+}
+
 - (void)loginToggled:(NSButton *)sender {
     NSError *err = nil;
     if (sender.state == NSControlStateValueOn) [SMAppService.mainAppService registerAndReturnError:&err];
@@ -209,15 +285,17 @@ static NSString *Ago(NSTimeInterval secs) {
 #pragma mark - Updates
 
 - (void)showError:(NSString *)msg {
+    const BOOL wasHidden = _errorLabel.hidden;
     _errorLabel.stringValue = msg ?: @"";
     _errorLabel.hidden = msg.length == 0;
+    if (wasHidden != _errorLabel.hidden || !_errorLabel.hidden) [self relayout];
 }
 
 - (void)updateWithStatus:(NSDictionary *)st {
     (void)self.view;  // make sure the view is loaded
 
     if (!st) {
-        _pill.stringValue = @"DAEMON OFFLINE";
+        _pill.stringValue = @"HELPER OFFLINE";
         _pill.textColor = NSColor.systemOrangeColor;
         _guardSwitch.enabled = NO;
         _awdlValue.stringValue = @"—";
@@ -225,7 +303,7 @@ static NSString *Ago(NSTimeInterval secs) {
         _uptimeValue.stringValue = @"—";
         for (NSTextField *f in @[ _statLast, _statAvg, _statJitter, _statMax, _statLoss ]) f.stringValue = @"—";
         _graph.samples = @[];
-        [self showError:@"Can't reach awdlguardd. Install it with: sudo ./scripts/install.sh"];
+        [self showError:nil];
         return;
     }
 

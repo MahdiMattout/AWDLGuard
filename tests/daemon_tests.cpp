@@ -266,4 +266,20 @@ TEST(sigterm_exits_cleanly_and_removes_socket) {
     CHECK(::stat(f.dir.file("s.sock").c_str(), &sb) != 0);
 }
 
+TEST(status_reports_daemon_version) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    CHECK(field(f.daemon.send("STATUS"), "version") == AWDLGUARD_VERSION);
+}
+
+TEST(version_flag_prints_version) {
+    FILE* p = ::popen(AWDLGUARDD_PATH " --version", "r");
+    REQUIRE(p != nullptr);
+    char buf[128] = {};
+    const size_t n = std::fread(buf, 1, sizeof buf - 1, p);
+    const int rc = ::pclose(p);
+    CHECK(rc == 0);
+    CHECK(std::string(buf, n) == std::string("awdlguardd ") + AWDLGUARD_VERSION + "\n");
+}
+
 int main(int argc, char** argv) { return t::run_all(argc, argv); }

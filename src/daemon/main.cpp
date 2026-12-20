@@ -188,6 +188,7 @@ std::string Daemon::status_json(const std::string& command_error) {
     std::ostringstream o;
     o << std::fixed << std::setprecision(2);
     o << "{\"ok\":true"
+      << ",\"version\":\"" << AWDLGUARD_VERSION << "\""
       << ",\"guard\":" << (guard_ ? "true" : "false")
       << ",\"awdl\":\"" << (up == 1 ? "up" : up == 0 ? "down" : "missing") << "\""
       << ",\"blocks\":" << blocks_
@@ -277,7 +278,7 @@ int Daemon::run() {
     // Commands only toggle the guard / ping target, so any local user may talk to us.
     ::chmod(opt_.socket.c_str(), 0666);
 
-    log("started (pid " + std::to_string(::getpid()) + ", guard " + (guard_ ? "on" : "off") + ", target " + target_ + ")");
+    log(std::string("started v") + AWDLGUARD_VERSION + " (pid " + std::to_string(::getpid()) + ", guard " + (guard_ ? "on" : "off") + ", target " + target_ + ")");
 
     std::thread watcher([this] { watcher_loop(); });
     std::thread pinger([this] { ping_loop(); });
@@ -350,7 +351,8 @@ int probe(const std::string& host) {
 
 void usage() {
     std::cout << "usage: awdlguardd [--socket PATH] [--config PATH]\n"
-                 "       awdlguardd --probe [HOST]   show awdl0 state and ping HOST 5 times\n";
+                 "       awdlguardd --probe [HOST]   show awdl0 state and ping HOST 5 times\n"
+                 "       awdlguardd --version\n";
 }
 
 }  // namespace
@@ -361,6 +363,7 @@ int main(int argc, char** argv) {
         const std::string a = argv[i];
         if (a == "--socket" && i + 1 < argc) opt.socket = argv[++i];
         else if (a == "--config" && i + 1 < argc) opt.config = argv[++i];
+        else if (a == "--version") { std::cout << "awdlguardd " << AWDLGUARD_VERSION << "\n"; return 0; }
         else if (a == "--probe") return probe(i + 1 < argc ? argv[i + 1] : "1.1.1.1");
         else { usage(); return a == "-h" || a == "--help" ? 0 : 2; }
     }

@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 #import "DashboardViewController.h"
+#import "HelperManager.h"
 
 #include "ipc.hpp"
 
@@ -19,7 +20,8 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
     NSTimer *_timer;
     dispatch_queue_t _ipcQueue;
     BOOL _pollInFlight;
-    BOOL _hasStatus;  // NO until the first reply; keeps a command error visible for a moment
+    BOOL _promptedThisLaunch;  // the install/update alert is shown at most once per launch
+    BOOL _helperBusy;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
@@ -35,6 +37,8 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
     __weak AppDelegate *weakSelf = self;
     _dashboard.onGuardChanged = ^(BOOL on) { [weakSelf send:on ? @"GUARD ON" : @"GUARD OFF"]; };
     _dashboard.onTargetChanged = ^(NSString *host) { [weakSelf send:[@"TARGET " stringByAppendingString:host]]; };
+    _dashboard.onInstallHelper = ^{ [weakSelf installHelper]; };
+    _dashboard.onUninstallHelper = ^{ [weakSelf confirmUninstallHelper]; };
 
     _popover = [NSPopover new];
     _popover.behavior = NSPopoverBehaviorTransient;
@@ -66,6 +70,7 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_pollInFlight = NO;
             [self apply:st];
+            [self promptForHelperIfNeeded:st];
         });
     });
 }
@@ -80,7 +85,87 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
 
 - (void)apply:(NSDictionary *)st {
     [_dashboard updateWithStatus:st];
+    [_dashboard setHelperState:[HelperManager stateForStatus:st] daemonVersion:st[@"version"] ?: @""];
     [self updateStatusItem:st];
+}
+
+#pragma mark - Helper install / update / removal
+
+- (void)promptForHelperIfNeeded:(NSDictionary *)st {
+    if (_promptedThisLaunch || _helperBusy) return;
+    _promptedThisLaunch = YES;
+    const AGHelperState state = [HelperManager stateForStatus:st];
+    if (state == AGHelperStateReady) return;
+
+    NSAlert *alert = [NSAlert new];
+    if (HelperManager.runningFromDiskImage) {
+        alert.messageText = @"Move AWDLGuard to Applications";
+        alert.informativeText = @"Drag AWDLGuard from the disk image into your Applications folder, "
+                                @"then open it from there. It will offer to install its helper.";
+        [alert addButtonWithTitle:@"OK"];
+        [self presentAlert:alert];
+        return;
+    }
+    if (state == AGHelperStateOutdated) {
+        alert.messageText = @"Update the AWDLGuard helper?";
+        alert.informativeText = [NSString stringWithFormat:
+            @"The background helper (%@) doesn't match this version of the app (%@). "
+            @"Updating needs your administrator password.",
+            [st[@"version"] length] ? st[@"version"] : @"0.1", HelperManager.appVersion];
+        [alert addButtonWithTitle:@"Update Helper"];
+    } else {
+        alert.messageText = @"Install the AWDLGuard helper?";
+        alert.informativeText = @"AWDLGuard needs a small background helper that runs as root to keep AWDL "
+                                @"(awdl0) turned off. Installing it needs your administrator password.\n\n"
+                                @"While the helper runs, AirDrop, AirPlay to Mac, Sidecar and Universal Control "
+                                @"are unavailable. You can switch the guard off at any time.";
+        [alert addButtonWithTitle:@"Install Helper"];
+    }
+    [alert addButtonWithTitle:@"Not Now"];
+    if ([self presentAlert:alert] == NSAlertFirstButtonReturn) [self installHelper];
+}
+
+- (NSModalResponse)presentAlert:(NSAlert *)alert {
+    [NSApp activateIgnoringOtherApps:YES];
+    return [alert runModal];
+}
+
+- (void)installHelper {
+    if (_helperBusy) return;
+    _helperBusy = YES;
+    [_popover performClose:nil];
+    [NSApp activateIgnoringOtherApps:YES];
+    NSError *err = nil;
+    const BOOL ok = [HelperManager installHelper:&err];
+    _helperBusy = NO;
+    if (!ok && err) [self showFailure:@"Couldn't install the helper" error:err];
+    [self poll];
+}
+
+- (void)confirmUninstallHelper {
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Uninstall the AWDLGuard helper?";
+    alert.informativeText = @"The background helper and its settings are removed and AWDL is turned back on. "
+                            @"The app stays; drag it to the Trash to remove it completely.";
+    [alert addButtonWithTitle:@"Uninstall"];
+    [alert addButtonWithTitle:@"Cancel"];
+    alert.buttons.firstObject.hasDestructiveAction = YES;
+    if ([self presentAlert:alert] != NSAlertFirstButtonReturn) return;
+
+    _helperBusy = YES;
+    NSError *err = nil;
+    const BOOL ok = [HelperManager uninstallHelper:&err];
+    _helperBusy = NO;
+    if (!ok && err) [self showFailure:@"Couldn't uninstall the helper" error:err];
+    [self poll];
+}
+
+- (void)showFailure:(NSString *)title error:(NSError *)err {
+    NSAlert *alert = [NSAlert new];
+    alert.alertStyle = NSAlertStyleWarning;
+    alert.messageText = title;
+    alert.informativeText = err.localizedDescription;
+    [self presentAlert:alert];
 }
 
 - (void)updateStatusItem:(NSDictionary *)st {

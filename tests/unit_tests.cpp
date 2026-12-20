@@ -2,6 +2,7 @@
 
 #include "awdl.hpp"
 #include "config.hpp"
+#include "helper.hpp"
 #include "ipc.hpp"
 #include "pinger.hpp"
 #include "stats.hpp"
@@ -221,6 +222,47 @@ TEST(ipc_socket_path_honours_env) {
 TEST(ipc_request_returns_nullopt_when_unreachable) {
     CHECK(!ipc::request("STATUS", "/tmp/awdlguard-no-such.sock", 200).has_value());
     CHECK(!ipc::request("STATUS", "/tmp/" + std::string(200, 'x'), 200).has_value());
+}
+
+// ---- helper (installer) -----------------------------------------------------
+
+TEST(helper_state_ready_only_when_versions_match) {
+    using awdl::HelperState;
+    CHECK(awdl::helper_state(true, "0.2.0", "0.2.0", true) == HelperState::Ready);
+    CHECK(awdl::helper_state(true, "0.1.0", "0.2.0", true) == HelperState::Outdated);
+    CHECK(awdl::helper_state(true, "", "0.2.0", true) == HelperState::Outdated);  // pre-0.2 daemons send no version
+    CHECK(awdl::helper_state(true, "0.3.0", "0.2.0", true) == HelperState::Outdated);
+}
+
+TEST(helper_state_when_daemon_unreachable) {
+    using awdl::HelperState;
+    CHECK(awdl::helper_state(false, "", "0.2.0", true) == HelperState::NotRunning);
+    CHECK(awdl::helper_state(false, "", "0.2.0", false) == HelperState::NotInstalled);
+}
+
+TEST(applescript_quote_escapes_quotes_and_backslashes) {
+    CHECK(awdl::applescript_quote("/Applications/AWDLGuard.app") == "\"/Applications/AWDLGuard.app\"");
+    CHECK(awdl::applescript_quote("a\"b") == "\"a\\\"b\"");
+    CHECK(awdl::applescript_quote("a\\b") == "\"a\\\\b\"");
+    CHECK(awdl::applescript_quote("it's") == "\"it's\"");
+}
+
+TEST(install_command_runs_bundled_script_on_bundle) {
+    const std::string cmd = awdl::helper_shell_command("/Applications/My Apps/AWDLGuard.app", "install-helper.sh");
+    CHECK(cmd ==
+          "/bin/bash '/Applications/My Apps/AWDLGuard.app/Contents/Resources/helper/install-helper.sh' "
+          "'/Applications/My Apps/AWDLGuard.app'");
+    // Single quotes in a path must not break out of the shell quoting.
+    CHECK(awdl::helper_shell_command("/tmp/it's.app", "x.sh") ==
+          "/bin/bash '/tmp/it'\\''s.app/Contents/Resources/helper/x.sh' '/tmp/it'\\''s.app'");
+}
+
+TEST(running_from_disk_image_is_detected) {
+    CHECK(awdl::running_from_disk_image("/Volumes/AWDLGuard/AWDLGuard.app"));
+    CHECK(awdl::running_from_disk_image(
+        "/private/var/folders/x/AppTranslocation/ABC/d/AWDLGuard.app"));
+    CHECK(!awdl::running_from_disk_image("/Applications/AWDLGuard.app"));
+    CHECK(!awdl::running_from_disk_image("/Users/me/Desktop/AWDLGuard/build/AWDLGuard.app"));
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }
