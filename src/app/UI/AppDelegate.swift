@@ -94,32 +94,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func promptForHelperIfNeeded(_ st: DaemonStatus?) {
         if promptedThisLaunch || helperBusy { return }
         promptedThisLaunch = true
-        let state = model.helperState
-        if state == .ready { return }
+        guard let prompt = HelperPrompt.make(state: model.helperState, daemonVersion: st?.version ?? "",
+                                             appVersion: AppModel.appVersion, fromDiskImage: model.fromDiskImage)
+        else { return }
 
         let alert = NSAlert()
-        if model.fromDiskImage {
-            alert.messageText = "Move AWDLGuard to Applications"
-            alert.informativeText = "Drag AWDLGuard from the disk image into your Applications folder, "
-                + "then open it from there. It will offer to install its helper."
+        alert.messageText = prompt.title
+        alert.informativeText = prompt.text
+        guard let button = prompt.button else {
             alert.addButton(withTitle: "OK")
             _ = present(alert)
             return
         }
-        if state == .outdated {
-            let daemon = (st?.version ?? "").isEmpty ? "0.1" : st!.version!
-            alert.messageText = "Update the AWDLGuard helper?"
-            alert.informativeText = "The background helper (\(daemon)) doesn't match this version of the app "
-                + "(\(AppModel.appVersion)). Updating needs your administrator password."
-            alert.addButton(withTitle: "Update Helper")
-        } else {
-            alert.messageText = "Install the AWDLGuard helper?"
-            alert.informativeText = "AWDLGuard needs a small background helper that runs as root to keep AWDL "
-                + "(awdl0) turned off. Installing it needs your administrator password.\n\n"
-                + "While the helper runs, AirDrop, AirPlay to Mac, Sidecar and Universal Control "
-                + "are unavailable. You can switch the guard off at any time."
-            alert.addButton(withTitle: "Install Helper")
-        }
+        alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Not Now")
         if present(alert) == .alertFirstButtonReturn { installHelper() }
     }

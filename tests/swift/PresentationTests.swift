@@ -315,4 +315,35 @@ func registerRegressionTests(_ t: Tests) {
         notices.loginChanged(error: nil)
         t.expect(notices.app, nil)
     }
+
+    t.add("issue_17_launch_prompt_matches_the_helper_state") {
+        let prompt = { (state: HelperState, version: String, dmg: Bool) in
+            HelperPrompt.make(state: state, daemonVersion: version, appVersion: "0.4.0", fromDiskImage: dmg) }
+        // The bug: installed but stopped was offered as a fresh install.
+        let stopped = prompt(.notRunning, "", false)
+        t.expect(stopped?.title, "Restart the AWDLGuard helper?")
+        t.expect(stopped?.text, "The AWDLGuard helper is installed but not running, so AWDL isn't being kept off. "
+                 + "Restarting it needs your administrator password.")
+        t.expect(stopped?.button, "Restart Helper")
+
+        // Unchanged prompts.
+        t.expect(prompt(.notInstalled, "", false)?.title, "Install the AWDLGuard helper?")
+        t.expect(prompt(.notInstalled, "", false)?.text,
+                 "AWDLGuard needs a small background helper that runs as root to keep AWDL (awdl0) turned off. "
+                 + "Installing it needs your administrator password.\n\nWhile the helper runs, AirDrop, AirPlay to Mac, "
+                 + "Sidecar and Universal Control are unavailable. You can switch the guard off at any time.")
+        t.expect(prompt(.notInstalled, "", false)?.button, "Install Helper")
+        t.expect(prompt(.outdated, "", false)?.title, "Update the AWDLGuard helper?")
+        t.expect(prompt(.outdated, "", false)?.text, "The background helper (0.1) doesn't match this version of the app "
+                 + "(0.4.0). Updating needs your administrator password.")
+        t.expect(prompt(.outdated, "0.3.0", false)?.text, "The background helper (0.3.0) doesn't match this version of the app "
+                 + "(0.4.0). Updating needs your administrator password.")
+        t.expect(prompt(.outdated, "", false)?.button, "Update Helper")
+        let dmg = prompt(.notRunning, "", true)
+        t.expect(dmg?.title, "Move AWDLGuard to Applications")
+        t.expect(dmg?.text, "Drag AWDLGuard from the disk image into your Applications folder, then open it from there. "
+                 + "It will offer to install its helper.")
+        t.check(dmg?.button == nil, "only OK while running from the disk image")
+        t.check(prompt(.ready, "0.4.0", false) == nil && prompt(.ready, "0.4.0", true) == nil, "no prompt when ready")
+    }
 }

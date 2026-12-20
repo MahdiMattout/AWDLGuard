@@ -441,6 +441,23 @@ TEST(guard_off_during_abtest_block_phase_leaves_awdl_down) {
     CHECK(field(section(st, "abtest"), "phase") == "block");
 }
 
+// Issue #23: both phases must ping the same target, so it can't change mid-test.
+TEST(target_cannot_change_during_abtest) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    f.daemon.send("TARGET 127.0.0.1");
+    CHECK(field(f.daemon.send("ABTEST START 30"), "command_error") == "");
+    const auto st = f.daemon.send("TARGET localhost");
+    CHECK(field(st, "command_error") == "cancel the A/B test or let it finish before changing the target");
+    CHECK(field(st, "target") == "127.0.0.1");
+    CHECK(read_file(f.dir.file("config")).find("target=127.0.0.1\n") != std::string::npos);
+
+    f.daemon.send("ABTEST CANCEL");
+    const auto after = f.daemon.send("TARGET localhost");
+    CHECK(field(after, "command_error") == "");
+    CHECK(field(after, "target") == "localhost");
+}
+
 TEST(abtest_rejects_bad_input) {
     Fixture f;
     REQUIRE(f.daemon.start());
