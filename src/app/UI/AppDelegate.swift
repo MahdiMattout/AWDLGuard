@@ -23,8 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var helperBusy = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        NSApp.applicationIconImage = Self.appIcon()
-        NSApp.mainMenu = Self.mainMenu()
+        NSApp.mainMenu = Self.mainMenu()  // the Dock, About panel and alerts use the bundle's AppIcon.icns
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self
@@ -166,24 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = present(alert)
     }
 
-    // MARK: Icon and menus
-
-    // Shown in the Dock (while the dashboard is open), the About panel and alerts.
-    private static func appIcon() -> NSImage {
-        NSImage(size: NSSize(width: 512, height: 512), flipped: false) { r in
-            let bg = NSBezierPath(roundedRect: r.insetBy(dx: 40, dy: 40), xRadius: 100, yRadius: 100)
-            NSGradient(starting: NSColor(srgbRed: 0.13, green: 0.45, blue: 0.95, alpha: 1),
-                       ending: NSColor(srgbRed: 0.05, green: 0.75, blue: 0.65, alpha: 1))?.draw(in: bg, angle: -60)
-            let config = NSImage.SymbolConfiguration(pointSize: 230, weight: .semibold)
-                .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
-            if let symbol = NSImage(systemSymbolName: "antenna.radiowaves.left.and.right.slash", accessibilityDescription: nil)?
-                .withSymbolConfiguration(config) {
-                let s = symbol.size
-                symbol.draw(in: NSRect(x: r.midX - s.width / 2, y: r.midY - s.height / 2, width: s.width, height: s.height))
-            }
-            return true
-        }
-    }
+    // MARK: Menus
 
     // Only visible while the dashboard window is open (the app is a menu bar app otherwise).
     private static func mainMenu() -> NSMenu {

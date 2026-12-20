@@ -22,6 +22,8 @@ The app's code:
   for right-aligned headers on macOS 13).
 - `src/bridge/`: a plain C interface to the C++ core (IPC, helper state, `nettop`
   sampling, game names), imported into Swift as the `AWDLBridge` module.
+- `resources/AppIcon.png`: the 1024 px app icon (designed with Recraft). The build turns
+  it into `AppIcon.icns` with `scripts/make-icns.sh`; replace the PNG to change the icon.
 
 Settings (guard on/off, ping target) persist in
 `/Library/Application Support/AWDLGuard/config`; the last 20 A/B results and 50 game
@@ -110,6 +112,8 @@ ctest --test-dir build --output-on-failure
 - `helper_scripts` (`tests/helper_scripts_test.sh`): checks the helper bundled in the app
   and runs its install and uninstall scripts against a temporary prefix, including an
   install from a quarantined (downloaded) copy of the app.
+- `app_icon` (`tests/app_icon_test.sh`): the bundle names its icon and carries it in
+  every size, with transparent corners.
 - `dmg` (`tests/dmg_test.sh`): builds the DMG, mounts it and checks its contents.
 - `release` (`tests/release_test.sh`): the release tag check and release notes.
 - `architectures` (`tests/archs_test.sh`): every shipped binary is universal and the
