@@ -265,7 +265,7 @@ func registerRegressionTests(_ t: Tests) {
         """
 
     t.add("issue_11_run_test_needs_a_helper_with_ab_tests") {
-        let tooOld = "Update the AWDLGuard helper to run A/B tests: open the menu bar icon and follow its prompt."
+        let tooOld = "This helper is too old for A/B tests: see the notice above to update it."
         guard let old = status(oldHelper) else { return t.check(false, "old helper STATUS did not decode") }
         let p = PingSavedControls(status: old)
         t.expect(p.runEnabled, false)
