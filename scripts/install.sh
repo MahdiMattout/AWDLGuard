@@ -17,6 +17,12 @@ if [[ ! -x "$BUILD/awdlguardd" || ! -d "$BUILD/AWDLGuard.app" ]]; then
   echo "Build first: cmake -S . -B build && cmake --build build" >&2
   exit 1
 fi
+for f in "$BUILD/awdlguardd" "$BUILD/AWDLGuard.app/Contents/MacOS/AWDLGuard"; do
+  if ! lipo -archs "$f" | grep -qw arm64; then
+    echo "$f is not an Apple silicon binary. Rebuild: rm -rf build && cmake -S . -B build && cmake --build build" >&2
+    exit 1
+  fi
+done
 
 echo "==> Installing daemon"
 launchctl bootout "system/$LABEL" 2>/dev/null || true
