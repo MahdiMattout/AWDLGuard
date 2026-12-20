@@ -35,6 +35,11 @@ Look for behaviour that is wrong, confusing or fragile. Good places to look:
   shouldn't; text that can't fit at the minimum window size (820×600).
 - **The tests themselves.** Run the suite a few times and under Rosetta;
   flaky or order-dependent tests are bugs too.
+- **Your own earlier fixes.** Re-read what this loop already merged: a fix
+  can change behaviour elsewhere (keeping errors on screen made them show on
+  the wrong tab, #42).
+- **Rounding and units.** Values just under a boundary ("60m ago", "10.0 ms",
+  a red "0.0%"): round first, then pick the unit or colour.
 
 Exercise the daemon only on a **temporary socket and config**
 (`awdlguardd --socket <tmp> --config <tmp>`, as `tests/daemon_tests.cpp`
@@ -75,7 +80,9 @@ For the top issue, run `change-workflow` from step 1:
    it right away (`mcp__ccd_pr__set_monitor`, auto_fix and address_comments).
 
 Keep PRs independent: branch each one from `main`, not from another fix
-branch. If a fix truly needs an unmerged one, say so in the PR and stack it
+branch. Parallel fixes often add tests in the same place; when one merges,
+merge `main` into the others (never rebase or force-push), keep both sides,
+rerun the suite and push. If a fix truly needs an unmerged one, say so in the PR and stack it
 on that branch, and remind the user to merge the lower one first (a stacked
 PR merged before GitHub retargets it lands on the old base branch, not main).
 
