@@ -230,14 +230,18 @@ struct PingSavedControls {
     var progress: Double
     var phase: String
 
+    static let helperTooOld = "Update the AWDLGuard helper to run A/B tests: open the menu bar icon and follow its prompt."
+
     init(status: DaemonStatus?) {
         let online = status != nil
+        // Helpers older than 0.2 can't run A/B tests; their STATUS has no "abtest".
+        let canTest = status?.abtest != nil
         let phaseName = status?.abtest?.phase ?? "idle"
         let running = phaseName != "idle"
         runHidden = running
-        runEnabled = online
+        runEnabled = online && canTest
         cancelHidden = !running
-        lengthEnabled = online && !running
+        lengthEnabled = online && canTest && !running
         progressHidden = !running
         progress = 0
         if running {
@@ -249,6 +253,8 @@ struct PingSavedControls {
             phase = online ? "" : "Helper offline"
         }
         if let err = nonEmpty(status?.commandError) { phase = err }
+        // Instead of the old helper's "unknown command", say what to do.
+        if online && !canTest { phase = Self.helperTooOld }
     }
 }
 
