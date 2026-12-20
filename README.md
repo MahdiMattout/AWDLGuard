@@ -47,7 +47,23 @@ echo STATUS | nc -U /var/run/awdlguard.sock  # raw daemon status JSON
 
 Protocol (one line in, one JSON line out): `STATUS`, `GUARD ON`, `GUARD OFF`, `TARGET <host>`.
 
-## Testing without root
+## Tests and CI
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+- `tests/unit_tests.cpp`: the C++ core (config, stats, interface control, pinger, IPC).
+- `tests/daemon_tests.cpp`: runs the real `awdlguardd` on a temp socket and config and
+  drives it through the socket protocol.
+
+None of it needs root or internet access. Actually taking `awdl0` down needs root, so it
+is only checked by hand. GitHub Actions (`.github/workflows/ci.yml`) builds, checks that
+the binaries are arm64, runs the tests and uploads the app on every PR and push to `main`.
+
+Changes go through the `change-workflow` skill: branch, test first, full suite green, PR.
+
+## Running the app against a test daemon
 
 ```bash
 ./build/awdlguardd --socket /tmp/awdlguard-test.sock --config /tmp/awdlguard-test.conf

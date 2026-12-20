@@ -58,7 +58,7 @@ Pick the case that matches the change:
   that is a behavioral change: say so explicitly to the user and in the PR,
   with the reason. Never weaken or delete a test just to get green.
 - Confirm the binaries are still native Apple silicon:
-  `lipo -archs build/awdlguardd build/AWDLGuard.app/Contents/MacOS/AWDLGuard`
+  `for f in build/awdlguardd build/AWDLGuard.app/Contents/MacOS/AWDLGuard; do lipo -archs "$f"; done`
   must print `arm64` for both.
 - Things CI can't cover (anything needing root, such as actually taking `awdl0`
   down, and how the menu bar UI looks) must be checked by hand or listed in the PR
