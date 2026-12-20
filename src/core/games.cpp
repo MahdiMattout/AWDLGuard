@@ -1,0 +1,113 @@
+#include "games.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <sstream>
+
+namespace awdl {
+
+const std::vector<GameRule>& known_games() {
+    // Exact process names as proc_name reports them (the executable's file name).
+    static const std::vector<GameRule> rules = {
+        {"GeForce NOW", "streaming", {"GeForceNOW", "GeForceNOWContainer", "GeForceNOWStreamer"}},
+        {"League of Legends", "game", {"LeagueClient", "LeagueClientUx", "LeagueofLegends", "League of Legends"}},
+        {"Teamfight Tactics", "game", {"TFTClient-Mac-Shipping"}},
+        {"Roblox", "game", {"RobloxPlayer"}},
+        {"Steam", "launcher", {"steam_osx"}},
+        {"Epic Games", "launcher", {"EpicGamesLauncher"}},
+        {"Battle.net", "launcher", {"Battle.net"}},
+        {"Moonlight", "streaming", {"Moonlight"}},
+        {"Parsec", "streaming", {"parsecd"}},
+        {"Shadow", "streaming", {"Shadow", "ShadowPC"}},
+        {"PS Remote Play", "streaming", {"RemotePlay"}},
+    };
+    return rules;
+}
+
+std::optional<std::string> game_for_process(const std::string& process_name) {
+    for (const auto& g : known_games())
+        if (std::find(g.processes.begin(), g.processes.end(), process_name) != g.processes.end()) return g.name;
+    return std::nullopt;
+}
+
+std::optional<std::string> game_kind(const std::string& game_name) {
+    for (const auto& g : known_games())
+        if (g.name == game_name) return g.kind;
+    return std::nullopt;
+}
+
+std::vector<std::string> games_running(const std::vector<std::string>& process_names) {
+    std::vector<std::string> out;
+    for (const auto& p : process_names)
+        if (auto g = game_for_process(p)) out.push_back(*g);
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
+void SessionTracker::update(const std::vector<std::string>& running_games, std::time_t now) {
+    // End sessions whose game is gone.
+    for (auto it = active_.begin(); it != active_.end();) {
+        if (std::find(running_games.begin(), running_games.end(), it->name) == running_games.end()) {
+            it->end = now;
+            it->summary = summarize(it->samples);
+            it->samples.clear();
+            it->samples.shrink_to_fit();
+            finished_.push_back(std::move(*it));
+            while (finished_.size() > max_) finished_.pop_front();
+            it = active_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    // Start sessions for new games.
+    for (const auto& name : running_games) {
+        const bool known = std::any_of(active_.begin(), active_.end(), [&](const GameSession& s) { return s.name == name; });
+        if (!known) {
+            GameSession s;
+            s.name = name;
+            s.start = now;
+            active_.push_back(std::move(s));
+        }
+    }
+}
+
+void SessionTracker::add_sample(double rtt_ms) {
+    for (auto& s : active_) s.samples.push_back(rtt_ms);
+}
+
+void SessionTracker::add_block() {
+    for (auto& s : active_) ++s.blocks;
+}
+
+void SessionTracker::restore_finished(std::deque<GameSession> sessions) {
+    finished_ = std::move(sessions);
+    while (finished_.size() > max_) finished_.pop_front();
+}
+
+std::string serialize_session(const GameSession& s) {
+    const auto& m = s.summary;
+    char buf[512];
+    std::snprintf(buf, sizeof buf, "gs1 %lld %lld %llu %zu %zu %.17g %.17g %.17g %.17g %.17g %.17g %zu ",
+                  static_cast<long long>(s.start), static_cast<long long>(s.end),
+                  static_cast<unsigned long long>(s.blocks), m.n, m.lost, m.avg, m.p50, m.p95, m.max, m.jitter,
+                  m.loss, m.spikes);
+    return buf + s.name;  // name last: it may contain spaces
+}
+
+std::optional<GameSession> parse_session(const std::string& line) {
+    std::istringstream in(line);
+    std::string tag;
+    GameSession s;
+    auto& m = s.summary;
+    if (!(in >> tag) || tag != "gs1") return std::nullopt;
+    if (!(in >> s.start >> s.end >> s.blocks >> m.n >> m.lost >> m.avg >> m.p50 >> m.p95 >> m.max >> m.jitter >>
+          m.loss >> m.spikes))
+        return std::nullopt;
+    in.get();  // the single space before the name
+    std::getline(in, s.name);
+    if (s.name.empty()) return std::nullopt;
+    return s;
+}
+
+}  // namespace awdl

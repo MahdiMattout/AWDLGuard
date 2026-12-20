@@ -4,6 +4,7 @@
 
 #include "awdl.hpp"
 #include "ipc.hpp"
+#include "procs.hpp"
 #include "test.hpp"
 
 #include <fcntl.h>
@@ -13,6 +14,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -23,6 +25,9 @@
 
 #ifndef AWDLGUARDD_PATH
 #error "AWDLGUARDD_PATH must point at the awdlguardd binary"
+#endif
+#ifndef FAKE_GAME_PATH
+#error "FAKE_GAME_PATH must point at the fake game binary (named RobloxPlayer)"
 #endif
 
 extern char** environ;
@@ -59,6 +64,7 @@ public:
     bool start() {
         posix_spawn_file_actions_t fa;
         posix_spawn_file_actions_init(&fa);
+        posix_spawn_file_actions_addopen(&fa, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
         posix_spawn_file_actions_addopen(&fa, STDERR_FILENO, log_.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
         const char* argv[] = {AWDLGUARDD_PATH, "--socket", sock_.c_str(), "--config", conf_.c_str(), nullptr};
         const int rc = ::posix_spawn(&pid_, AWDLGUARDD_PATH, &fa, nullptr, const_cast<char**>(argv), environ);
@@ -126,6 +132,53 @@ std::string read_file(const std::string& path) {
 
 void write_file(const std::string& path, const std::string& text) {
     std::ofstream(path) << text;
+}
+
+// Text of the JSON object or array that follows "key": (brackets balanced).
+std::string section(const std::string& json, const std::string& key) {
+    const std::string k = "\"" + key + "\":";
+    const auto p = json.find(k);
+    if (p == std::string::npos) return "<missing>";
+    const auto start = p + k.size();
+    const char open = json[start];
+    const char close = open == '{' ? '}' : open == '[' ? ']' : 0;
+    if (!close) return "<not an object>";
+    int depth = 0;
+    for (auto i = start; i < json.size(); ++i) {
+        if (json[i] == open) ++depth;
+        else if (json[i] == close && --depth == 0) return json.substr(start, i - start + 1);
+    }
+    return "<unbalanced>";
+}
+
+// Sends cmd every 100 ms until pred(reply) holds or timeout_ms passes.
+template <typename Pred>
+std::string wait_for(Daemon& d, const std::string& cmd, Pred pred, int timeout_ms) {
+    std::string r;
+    for (int waited = 0; waited <= timeout_ms; waited += 100) {
+        r = d.send(cmd);
+        if (pred(r)) break;
+        std::this_thread::sleep_for(100ms);
+    }
+    return r;
+}
+
+pid_t spawn(const char* path, const char* arg) {
+    pid_t pid = -1;
+    const char* argv[] = {path, arg, nullptr};
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_addopen(&fa, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+    const int rc = ::posix_spawn(&pid, path, &fa, nullptr, const_cast<char**>(argv), environ);
+    posix_spawn_file_actions_destroy(&fa);
+    return rc == 0 ? pid : -1;
+}
+
+// Numeric field value, or -1 if it is missing or not a number (never throws).
+double num(const std::string& raw) {
+    char* end = nullptr;
+    const double v = std::strtod(raw.c_str(), &end);
+    return (end == raw.c_str()) ? -1 : v;
 }
 
 struct Fixture {
@@ -280,6 +333,137 @@ TEST(version_flag_prints_version) {
     const int rc = ::pclose(p);
     CHECK(rc == 0);
     CHECK(std::string(buf, n) == std::string("awdlguardd ") + AWDLGUARD_VERSION + "\n");
+}
+
+TEST(status_includes_dashboard_fields) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    const auto st = f.daemon.send("STATUS");
+    CHECK(field(st, "blocks_today") == "0");
+    CHECK(field(section(st, "abtest"), "phase") == "idle");
+    CHECK(section(st, "games").rfind("[", 0) == 0);  // names of games running on this machine
+}
+
+TEST(status_summarizes_reported_samples) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    f.daemon.send("TARGET 127.0.0.1");
+    const auto st = wait_for(f.daemon, "STATUS", [](const std::string& r) {
+        return num(field(section(r, "summary"), "n")) >= 2;
+    }, 5000);
+    const auto summary = section(st, "summary");
+    CHECK(num(field(summary, "n")) >= 2);
+    CHECK(num(field(summary, "p50")) >= 0);
+    CHECK(num(field(summary, "p95")) >= num(field(summary, "p50")));
+    CHECK(field(summary, "spikes") != "<missing>");
+}
+
+TEST(history_reports_per_minute_buckets) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    f.daemon.send("TARGET 127.0.0.1");
+    const auto h = wait_for(f.daemon, "HISTORY", [](const std::string& r) {
+        return section(r, "minutes") != "[]" && field(r, "n") != "0";
+    }, 6000);
+    CHECK(field(h, "ok") == "true");
+    const auto minutes = section(h, "minutes");
+    REQUIRE(minutes.size() > 2);
+    CHECK(num(field(minutes, "t")) > 0);
+    CHECK(static_cast<long>(num(field(minutes, "t"))) % 60 == 0);
+    CHECK(num(field(minutes, "n")) >= 1);
+    CHECK(field(minutes, "p95") != "<missing>");
+    CHECK(field(minutes, "spikes") != "<missing>");
+    CHECK(num(field(section(h, "last_hour"), "n")) >= 1);
+    CHECK(num(field(section(h, "last_day"), "n")) >= 1);
+}
+
+TEST(events_are_empty_when_nothing_was_blocked) {
+    if (::geteuid() == 0) SKIP("running as root: blocks really happen");
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    const auto e = f.daemon.send("EVENTS");
+    CHECK(field(e, "ok") == "true");
+    CHECK(field(e, "total") == "0");
+    CHECK(field(e, "today") == "0");
+    CHECK(section(e, "events") == "[]");
+}
+
+TEST(abtest_runs_both_phases_and_persists_result) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    f.daemon.send("TARGET 127.0.0.1");
+    const auto started = f.daemon.send("ABTEST START 2");
+    CHECK(field(started, "command_error") == "");
+    CHECK(field(section(started, "abtest"), "phase") == "allow");
+    CHECK(field(section(started, "abtest"), "seconds") == "2");
+
+    const auto blocking = wait_for(f.daemon, "STATUS", [](const std::string& r) {
+        return field(section(r, "abtest"), "phase") == "block";
+    }, 5000);
+    CHECK(field(section(blocking, "abtest"), "phase") == "block");
+
+    const auto done = wait_for(f.daemon, "STATUS", [](const std::string& r) {
+        return field(section(r, "abtest"), "phase") == "idle";
+    }, 6000);
+    CHECK(field(section(done, "abtest"), "phase") == "idle");
+    CHECK(field(done, "guard") == "true");  // user's setting is back
+
+    const auto res = f.daemon.send("ABTEST RESULTS");
+    const auto results = section(res, "results");
+    REQUIRE(results.size() > 2);
+    CHECK(field(results, "seconds") == "2");
+    CHECK(num(field(section(results, "allow"), "n")) >= 1);
+    CHECK(num(field(section(results, "block"), "n")) >= 1);
+
+    CHECK(f.daemon.stop() == 0);
+    REQUIRE(f.daemon.start());
+    CHECK(section(f.daemon.send("ABTEST RESULTS"), "results") == results);
+}
+
+TEST(abtest_rejects_bad_input) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    for (const std::string& bad : {std::string("ABTEST START 0"), std::string("ABTEST START 1000"),
+                                   std::string("ABTEST START abc"), std::string("ABTEST START")}) {
+        CHECK(field(f.daemon.send(bad), "command_error") == "test length must be 2-300 seconds");
+    }
+    CHECK(field(f.daemon.send("ABTEST FOO"), "command_error") == "unknown command");
+}
+
+TEST(abtest_cannot_start_twice_and_can_be_cancelled) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    CHECK(field(f.daemon.send("ABTEST START 30"), "command_error") == "");
+    CHECK(field(f.daemon.send("ABTEST START 30"), "command_error") == "a test is already running");
+    const auto st = f.daemon.send("ABTEST CANCEL");
+    CHECK(field(section(st, "abtest"), "phase") == "idle");
+    CHECK(field(st, "guard") == "true");
+    CHECK(section(f.daemon.send("ABTEST RESULTS"), "results") == "[]");
+}
+
+TEST(games_detects_running_game_and_records_session) {
+    const auto procs = awdl::running_process_names();
+    if (std::find(procs.begin(), procs.end(), "RobloxPlayer") != procs.end()) SKIP("real Roblox is running");
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    const pid_t game = spawn(FAKE_GAME_PATH, "30");
+    REQUIRE(game > 0);
+    const auto running = wait_for(f.daemon, "GAMES", [](const std::string& r) {
+        return section(r, "active").find("\"Roblox\"") != std::string::npos;
+    }, 6000);
+    CHECK(section(running, "active").find("\"name\":\"Roblox\"") != std::string::npos);
+    CHECK(section(f.daemon.send("STATUS"), "games").find("\"Roblox\"") != std::string::npos);
+
+    ::kill(game, SIGKILL);
+    ::waitpid(game, nullptr, 0);
+    const auto ended = wait_for(f.daemon, "GAMES", [](const std::string& r) {
+        return section(r, "sessions").find("\"Roblox\"") != std::string::npos;
+    }, 6000);
+    CHECK(section(ended, "active").find("\"Roblox\"") == std::string::npos);
+    const auto sessions = section(ended, "sessions");
+    CHECK(sessions.find("\"name\":\"Roblox\"") != std::string::npos);
+    CHECK(num(field(sessions, "start")) > 0);
+    CHECK(num(field(sessions, "end")) >= num(field(sessions, "start")));
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }

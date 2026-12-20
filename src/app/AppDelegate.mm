@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 #import "DashboardViewController.h"
+#import "DashboardWindowController.h"
 #import "HelperManager.h"
 
 #include "ipc.hpp"
@@ -13,10 +14,62 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
     return [obj isKindOfClass:NSDictionary.class] ? obj : nil;
 }
 
+// Shown in the Dock (while the dashboard is open), the About panel and alerts.
+static NSImage *AppIcon(void) {
+    return [NSImage imageWithSize:NSMakeSize(512, 512) flipped:NO drawingHandler:^BOOL(NSRect r) {
+        NSBezierPath *bg = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(r, 40, 40) xRadius:100 yRadius:100];
+        NSGradient *g = [[NSGradient alloc] initWithStartingColor:[NSColor colorWithSRGBRed:0.13 green:0.45 blue:0.95 alpha:1]
+                                                      endingColor:[NSColor colorWithSRGBRed:0.05 green:0.75 blue:0.65 alpha:1]];
+        [g drawInBezierPath:bg angle:-60];
+        NSImageSymbolConfiguration *cfg = [[NSImageSymbolConfiguration configurationWithPointSize:230 weight:NSFontWeightSemibold]
+            configurationByApplyingConfiguration:[NSImageSymbolConfiguration configurationWithPaletteColors:@[ NSColor.whiteColor ]]];
+        NSImage *sym = [[NSImage imageWithSystemSymbolName:@"antenna.radiowaves.left.and.right.slash"
+                                  accessibilityDescription:nil] imageWithSymbolConfiguration:cfg];
+        const NSSize s = sym.size;
+        [sym drawInRect:NSMakeRect(NSMidX(r) - s.width / 2, NSMidY(r) - s.height / 2, s.width, s.height)];
+        return YES;
+    }];
+}
+
+// Only visible while the dashboard window is open (the app is a menu bar app otherwise).
+static NSMenu *MainMenu(void) {
+    NSMenu *bar = [NSMenu new];
+
+    NSMenu *app = [[NSMenu alloc] initWithTitle:@"AWDLGuard"];
+    [app addItemWithTitle:@"About AWDLGuard" action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+    [app addItem:NSMenuItem.separatorItem];
+    [app addItemWithTitle:@"Hide AWDLGuard" action:@selector(hide:) keyEquivalent:@"h"];
+    [app addItemWithTitle:@"Quit AWDLGuard" action:@selector(terminate:) keyEquivalent:@"q"];
+    [bar addItemWithTitle:@"" action:nil keyEquivalent:@""].submenu = app;
+
+    NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    [bar addItemWithTitle:@"Edit" action:nil keyEquivalent:@""].submenu = edit;
+
+    NSMenu *view = [[NSMenu alloc] initWithTitle:@"View"];
+    NSArray *tabs = @[ @"Overview", @"Latency", @"Ping Saved", @"Apps", @"Activity" ];
+    for (NSUInteger i = 0; i < tabs.count; ++i) {
+        NSMenuItem *item = [view addItemWithTitle:tabs[i] action:@selector(selectDashboardTab:)
+                                    keyEquivalent:[NSString stringWithFormat:@"%lu", (unsigned long)i + 1]];
+        item.tag = (NSInteger)i;
+    }
+    [bar addItemWithTitle:@"View" action:nil keyEquivalent:@""].submenu = view;
+
+    NSMenu *window = [[NSMenu alloc] initWithTitle:@"Window"];
+    [window addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+    [window addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+    [bar addItemWithTitle:@"Window" action:nil keyEquivalent:@""].submenu = window;
+    NSApp.windowsMenu = window;
+    return bar;
+}
+
 @implementation AppDelegate {
     NSStatusItem *_item;
     NSPopover *_popover;
     DashboardViewController *_dashboard;
+    DashboardWindowController *_window;
     NSTimer *_timer;
     dispatch_queue_t _ipcQueue;
     BOOL _pollInFlight;
@@ -26,6 +79,8 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     _ipcQueue = dispatch_queue_create("awdlguard.ipc", DISPATCH_QUEUE_SERIAL);
+    NSApp.applicationIconImage = AppIcon();
+    NSApp.mainMenu = MainMenu();
 
     _item = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
     _item.button.target = self;
@@ -39,6 +94,7 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
     _dashboard.onTargetChanged = ^(NSString *host) { [weakSelf send:[@"TARGET " stringByAppendingString:host]]; };
     _dashboard.onInstallHelper = ^{ [weakSelf installHelper]; };
     _dashboard.onUninstallHelper = ^{ [weakSelf confirmUninstallHelper]; };
+    _dashboard.onOpenDashboard = ^{ [weakSelf showDashboard:nil]; };
 
     _popover = [NSPopover new];
     _popover.behavior = NSPopoverBehaviorTransient;
@@ -46,8 +102,32 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
     _popover.contentViewController = _dashboard;
 
     [self apply:nil];
+    // `open AWDLGuard.app --args -OpenDashboardAtLaunch YES` (or the defaults key) opens the window right away.
+    if ([NSUserDefaults.standardUserDefaults boolForKey:@"OpenDashboardAtLaunch"]) [self showDashboard:nil];
     _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(poll) userInfo:nil repeats:YES];
     _timer.tolerance = 0.2;
+    [self poll];
+}
+
+// Opening the app again (Finder, Spotlight, Dock) shows the dashboard window.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
+    [self showDashboard:nil];
+    return NO;
+}
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app {
+    return NO;  // the menu bar item stays
+}
+
+- (IBAction)showDashboard:(id)sender {
+    [_popover performClose:nil];
+    if (!_window) {
+        __weak AppDelegate *weakSelf = self;
+        _window = [[DashboardWindowController alloc]
+            initWithRequest:^(NSString *command, void (^done)(NSDictionary *)) { [weakSelf request:command done:done]; }
+                    command:^(NSString *command) { [weakSelf send:command]; }];
+    }
+    [_window present];
     [self poll];
 }
 
@@ -75,6 +155,14 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
     });
 }
 
+- (void)request:(NSString *)command done:(void (^)(NSDictionary *))done {
+    const std::string cmd = command.UTF8String;
+    dispatch_async(_ipcQueue, ^{
+        NSDictionary *reply = ParseStatus(ipc::request(cmd, ipc::socket_path()));
+        dispatch_async(dispatch_get_main_queue(), ^{ done(reply); });
+    });
+}
+
 - (void)send:(NSString *)command {
     const std::string cmd = command.UTF8String;
     dispatch_async(_ipcQueue, ^{
@@ -86,6 +174,7 @@ static NSDictionary *ParseStatus(const std::optional<std::string> &resp) {
 - (void)apply:(NSDictionary *)st {
     [_dashboard updateWithStatus:st];
     [_dashboard setHelperState:[HelperManager stateForStatus:st] daemonVersion:st[@"version"] ?: @""];
+    [_window updateWithStatus:st];
     [self updateStatusItem:st];
 }
 
