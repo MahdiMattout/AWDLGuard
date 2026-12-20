@@ -1627,7 +1627,7 @@
     "measuring_allow" : {
       "cancel_hidden" : false,
       "length_enabled" : false,
-      "phase" : "Phase 1 of 2: AWDL allowed · 1m 15s left",
+      "phase" : "Phase 1 of 2: AWDL allowed · 15s left",
       "progress" : 0.375,
       "progress_hidden" : false,
       "run_enabled" : true,
