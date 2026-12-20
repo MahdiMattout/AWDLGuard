@@ -356,4 +356,16 @@ func registerRegressionTests(_ t: Tests) {
         t.check(dmg?.button == nil, "only OK while running from the disk image")
         t.check(prompt(.ready, "0.4.0", false) == nil && prompt(.ready, "0.4.0", true) == nil, "no prompt when ready")
     }
+
+    t.add("issue_37_ab_test_end_is_seen_once") {
+        var watcher = TestEndWatcher()
+        t.expect(watcher.ended(phase: "idle"), false)
+        t.expect(watcher.ended(phase: "allow"), false)
+        t.expect(watcher.ended(phase: "block"), false)
+        t.expect(watcher.ended(phase: "idle"), true)  // fetch the new result now
+        t.expect(watcher.ended(phase: "idle"), false)
+        t.expect(watcher.ended(phase: "block"), false)
+        t.expect(watcher.ended(phase: nil), false)  // the helper went away mid-test: no result to fetch
+        t.expect(watcher.ended(phase: "idle"), false)
+    }
 }

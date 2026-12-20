@@ -45,7 +45,7 @@ final class AppModel: ObservableObject {
     private var pollInFlight = false
     private var netInFlight = false
     private var ticks = 0
-    private var lastPhase: String?
+    private var testEnd = TestEndWatcher()
     private var iconCache: [String: NSImage] = [:]
 
     var fromDiskImage: Bool { Core.runningFromDiskImage(Bundle.main.bundlePath) }
@@ -94,11 +94,10 @@ final class AppModel: ObservableObject {
         helperState = Core.helperState(reachable: st != nil, daemonVersion: st?.version ?? "",
                                        appVersion: Self.appVersion,
                                        plistInstalled: FileManager.default.fileExists(atPath: Self.launchdPlist))
+        // Fetch the new result as soon as an A/B test finishes, even with the dashboard
+        // minimized or hidden: restoring it doesn't refresh.
+        if testEnd.ended(phase: st?.abtest?.phase) { refreshResults() }
         if dashboardVisible {
-            // Fetch the new result as soon as an A/B test finishes.
-            let phase = st?.abtest?.phase
-            if let last = lastPhase, last != "idle", phase == "idle" { refreshResults() }
-            lastPhase = phase
             ticks += 1
             if ticks % Self.slowEvery == 0 { refreshSlow() }
         }
