@@ -274,17 +274,22 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
 
 // Bugs found after the move to Swift, one test (or more) per GitHub issue.
 func registerRegressionTests(_ t: Tests) {
-    func status(_ json: String) -> DaemonStatus? { Reply.decode(DaemonStatus.self, from: Data(json.utf8)) }
     // STATUS from a helper older than 0.2 (no version, no abtest), as seen in the wild.
-    let oldHelper = """
-        {"ok": true, "guard": true, "awdl": "down", "blocks": 8, "last_block": 1797797876, "uptime": 25747,
-         "target": "1.1.1.1", "error": "", "command_error": "", "stats": {"last": 30.57, "avg": 23.56,
-         "min": 16.05, "max": 34.99, "jitter": 5.04, "loss": 0.0}, "samples": [24.79, 22.99, 25.88]}
-        """
+    let oldHelper: [String: Any] = [
+        "ok": true, "guard": true, "awdl": "down", "blocks": 8, "last_block": 1797797876, "uptime": 25747,
+        "target": "1.1.1.1", "error": "", "command_error": "",
+        "stats": ["last": 30.57, "avg": 23.56, "min": 16.05, "max": 34.99, "jitter": 5.04, "loss": 0.0],
+        "samples": [24.79, 22.99, 25.88],
+    ]
+    // That reply with some fields added or replaced, decoded as the app does.
+    func status(_ fields: [String: Any] = [:]) -> DaemonStatus? {
+        let json = oldHelper.merging(fields) { $1 }
+        return (try? JSONSerialization.data(withJSONObject: json)).flatMap { Reply.decode(DaemonStatus.self, from: $0) }
+    }
 
     t.add("issue_11_run_test_needs_a_helper_with_ab_tests") {
         let tooOld = "This helper is too old for A/B tests: see the notice above to update it."
-        guard let old = status(oldHelper) else { return t.check(false, "old helper STATUS did not decode") }
+        guard let old = status() else { return t.check(false, "old helper STATUS did not decode") }
         let p = PingSavedControls(status: old)
         t.expect(p.runEnabled, false)
         t.expect(p.lengthEnabled, false)
@@ -293,28 +298,26 @@ func registerRegressionTests(_ t: Tests) {
         t.expect(p.phase, tooOld)
 
         // Its reply to ABTEST START: the raw "unknown command" is replaced by what to do.
-        let rejected = status(oldHelper.replacingOccurrences(of: "\"command_error\": \"\"",
-                                                             with: "\"command_error\": \"unknown command\""))
+        let rejected = status(["command_error": "unknown command"])
         t.expect(rejected?.commandError, "unknown command")
         t.expect(PingSavedControls(status: rejected).phase, tooOld)
 
         // A helper that has A/B tests keeps Run Test enabled.
-        let current = status(oldHelper.replacingOccurrences(of: "\"ok\": true,",
-            with: "\"ok\": true, \"version\": \"0.4.0\", \"abtest\": {\"phase\": \"idle\", \"remaining\": 0, \"seconds\": 0},"))
+        let current = status(["version": "0.4.0", "abtest": ["phase": "idle", "remaining": 0, "seconds": 0]])
         t.expect(PingSavedControls(status: current).runEnabled, true)
         t.expect(PingSavedControls(status: current).phase, "")
     }
 
     t.add("issue_16_errors_stay_until_the_next_try") {
-        let polled = status(oldHelper)  // a once-a-second STATUS: no command_error
-        let badTarget = status(oldHelper.replacingOccurrences(of: "\"command_error\": \"\"",
-                                                              with: "\"command_error\": \"invalid host name\""))
+        let polled = status()  // a once-a-second STATUS: no command_error
+        let badTarget = status(["command_error": "invalid host name"])
         var notices = Notices()
         notices.replied(to: badTarget)
         t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
         t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
-        let withTests = { (error: String) in status(oldHelper.replacingOccurrences(of: "\"command_error\": \"\"",
-            with: "\"command_error\": \"\(error)\", \"abtest\": {\"phase\": \"allow\", \"remaining\": 50, \"seconds\": 30}")) }
+        let withTests = { (error: String) in
+            status(["command_error": error, "abtest": ["phase": "allow", "remaining": 50, "seconds": 30]])
+        }
         var abNotices = Notices()
         abNotices.replied(to: withTests("a test is already running"))
         t.expect(PingSavedControls(status: abNotices.applied(to: withTests(""))).phase, "a test is already running")
