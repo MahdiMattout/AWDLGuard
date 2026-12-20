@@ -1,7 +1,8 @@
 # AWDLGuard
 
-Personal macOS (Apple silicon) tool: a C++20 root daemon (`awdlguardd`) that keeps
-`awdl0` down, plus an Objective-C++ menu bar dashboard (`AWDLGuard.app`). See README.md.
+macOS tool (universal: Apple silicon + Intel): a C++20 root daemon (`awdlguardd`) that keeps
+`awdl0` down, plus an Objective-C++ menu bar dashboard (`AWDLGuard.app`). README.md is for
+users (download, install, use); internals, build, tests and releases are in docs/DEVELOPMENT.md.
 
 **Every change follows the `change-workflow` skill** (`.claude/skills/change-workflow/SKILL.md`):
 branch → baseline green → test first → smallest change → full suite green, no unintended
