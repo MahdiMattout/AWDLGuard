@@ -18,6 +18,9 @@ check "bundled daemon is universal"     bash -c "[ \"\$(lipo -archs '$HELPER/awd
 check "bundle has launchd plist"        plutil -lint -s "$HELPER/$LABEL.plist"
 check "bundle has install script"       test -x "$HELPER/install-helper.sh"
 check "bundle has uninstall script"     test -x "$HELPER/uninstall-helper.sh"
+# Issue #40: launchd won't bootstrap a disabled job, so the script must enable it
+# first (the launchctl calls need root, so check their order in the script).
+check "install enables the job before loading it" bash -c "awk '/^launchctl enable/ {e=NR} /^launchctl bootstrap/ {b=NR} END {exit !(e && b && e < b)}' '$HELPER/install-helper.sh'"
 check "bundled daemon reports version"  bash -c "'$HELPER/awdlguardd' --version | grep -Eq '^awdlguardd [0-9]+\.[0-9]+\.[0-9]+$'"
 check "app bundle signature is valid"   codesign --verify --deep --strict "$APP"
 
