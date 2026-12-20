@@ -61,6 +61,27 @@ cmake -S . -B build && cmake --build build --parallel
 
 Disk image: `cmake --build build --target dmg` writes `build/AWDLGuard-<version>.dmg`.
 
+### Signing for your own Mac (free)
+
+Builds are signed ad-hoc unless this Mac has the self-signed certificate
+"AWDLGuard Local Signing". Create it once:
+
+```bash
+./scripts/make-signing-identity.sh
+```
+
+It creates the certificate in your login keychain and trusts it for code signing only;
+macOS asks for your login password. Then reconfigure and build
+(`cmake -S . -B build && cmake --build build`); the first build that signs asks once
+more for your keychain password: click **Always Allow**. CMake prints which identity it
+signs with; `-DAWDLGUARD_SIGN_IDENTITY=-` forces ad-hoc. CI and GitHub releases have no
+such certificate and stay ad-hoc.
+
+Every build on this Mac then carries the same signature, so macOS keeps treating new
+versions as the same app. A copy you build here isn't marked as downloaded, so it opens
+without the Open Anyway step. Only Apple's paid Developer ID with notarization makes the
+app open cleanly on other Macs.
+
 Install straight from a local build (same bundled scripts, no DMG):
 
 ```bash
@@ -114,6 +135,8 @@ ctest --test-dir build --output-on-failure
   install from a quarantined (downloaded) copy of the app.
 - `app_icon` (`tests/app_icon_test.sh`): the bundle names its icon and carries it in
   every size, with transparent corners.
+- `signing` (`tests/signing_test.sh`): ad-hoc signing, a missing certificate stopping the
+  build, and creating the local signing certificate in a throwaway keychain.
 - `dmg` (`tests/dmg_test.sh`): builds the DMG, mounts it and checks its contents.
 - `release` (`tests/release_test.sh`): the release tag check and release notes.
 - `architectures` (`tests/archs_test.sh`): every shipped binary is universal and the
