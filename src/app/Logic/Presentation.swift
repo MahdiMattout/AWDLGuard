@@ -97,6 +97,43 @@ struct HelperBanner: Equatable {
     }
 }
 
+// The alert shown once at launch when the helper isn't ready (nil when it is).
+// `button` installs, restarts or updates the helper; without one the alert only has OK.
+struct HelperPrompt: Equatable {
+    var title: String
+    var text: String
+    var button: String?
+
+    static func make(state: HelperState, daemonVersion: String, appVersion: String, fromDiskImage: Bool) -> HelperPrompt? {
+        if state == .ready { return nil }
+        if fromDiskImage {
+            return HelperPrompt(title: "Move AWDLGuard to Applications",
+                                text: "Drag AWDLGuard from the disk image into your Applications folder, then open it "
+                                    + "from there. It will offer to install its helper.")
+        }
+        switch state {
+        case .outdated:
+            let v = daemonVersion.isEmpty ? "0.1" : daemonVersion
+            return HelperPrompt(title: "Update the AWDLGuard helper?",
+                                text: "The background helper (\(v)) doesn't match this version of the app "
+                                    + "(\(appVersion)). Updating needs your administrator password.",
+                                button: "Update Helper")
+        case .notRunning:
+            return HelperPrompt(title: "Restart the AWDLGuard helper?",
+                                text: "The AWDLGuard helper is installed but not running, so AWDL isn't being kept off. "
+                                    + "Restarting it needs your administrator password.",
+                                button: "Restart Helper")
+        case .notInstalled, .ready:
+            return HelperPrompt(title: "Install the AWDLGuard helper?",
+                                text: "AWDLGuard needs a small background helper that runs as root to keep AWDL "
+                                    + "(awdl0) turned off. Installing it needs your administrator password.\n\n"
+                                    + "While the helper runs, AirDrop, AirPlay to Mac, Sidecar and Universal Control "
+                                    + "are unavailable. You can switch the guard off at any time.",
+                                button: "Install Helper")
+        }
+    }
+}
+
 // MARK: - Overview tab
 
 struct OverviewInfo {
