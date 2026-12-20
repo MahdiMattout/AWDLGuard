@@ -30,6 +30,12 @@ add_library(awdlcore STATIC
   src/core/ipc.cpp
   src/core/pinger.cpp
   src/core/stats.cpp
+  src/core/abtest.cpp
+  src/core/events.cpp
+  src/core/games.cpp
+  src/core/history.cpp
+  src/core/netusage.cpp
+  src/core/procs.cpp
 )
 target_include_directories(awdlcore PUBLIC src/core)
 target_compile_options(awdlcore PRIVATE ${WARNINGS})
@@ -46,6 +52,15 @@ add_executable(AWDLGuard MACOSX_BUNDLE
   src/app/DashboardViewController.mm
   src/app/GraphView.mm
   src/app/HelperManager.mm
+  src/app/AGTable.mm
+  src/app/AGUI.mm
+  src/app/ActivityTab.mm
+  src/app/AppsTab.mm
+  src/app/DashboardWindowController.mm
+  src/app/HistoryGraphView.mm
+  src/app/LatencyTab.mm
+  src/app/OverviewTab.mm
+  src/app/PingSavedTab.mm
 )
 set_target_properties(AWDLGuard PROPERTIES
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/resources/Info.plist.in
@@ -103,8 +118,14 @@ if(AWDLGUARD_BUILD_TESTS)
   target_link_libraries(daemon_tests PRIVATE awdlcore)
   target_include_directories(daemon_tests PRIVATE tests)
   target_compile_options(daemon_tests PRIVATE ${WARNINGS})
-  target_compile_definitions(daemon_tests PRIVATE AWDLGUARDD_PATH="$<TARGET_FILE:awdlguardd>")
-  add_dependencies(daemon_tests awdlguardd)
+  # Stand-in game process: the daemon must see a process named RobloxPlayer.
+  add_executable(fake_game tests/fake_game.cpp)
+  set_target_properties(fake_game PROPERTIES OUTPUT_NAME RobloxPlayer
+                                             RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/fakegame)
+  target_compile_definitions(daemon_tests PRIVATE
+    AWDLGUARDD_PATH="$<TARGET_FILE:awdlguardd>"
+    FAKE_GAME_PATH="$<TARGET_FILE:fake_game>")
+  add_dependencies(daemon_tests awdlguardd fake_game)
   add_test(NAME daemon_tests COMMAND daemon_tests)
   set_tests_properties(daemon_tests PROPERTIES TIMEOUT 120)
 

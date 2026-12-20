@@ -1,15 +1,23 @@
 // Unit tests for the C++ core. No root and no network needed (pings go to 127.0.0.1).
 
+#include "abtest.hpp"
 #include "awdl.hpp"
 #include "config.hpp"
+#include "events.hpp"
+#include "games.hpp"
 #include "helper.hpp"
+#include "history.hpp"
 #include "ipc.hpp"
+#include "netusage.hpp"
 #include "pinger.hpp"
+#include "procs.hpp"
 #include "stats.hpp"
 #include "test.hpp"
 
 #include <unistd.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <sstream>
@@ -263,6 +271,269 @@ TEST(running_from_disk_image_is_detected) {
         "/private/var/folders/x/AppTranslocation/ABC/d/AWDLGuard.app"));
     CHECK(!awdl::running_from_disk_image("/Applications/AWDLGuard.app"));
     CHECK(!awdl::running_from_disk_image("/Users/me/Desktop/AWDLGuard/build/AWDLGuard.app"));
+}
+
+// ---- summarize / percentile -------------------------------------------------
+
+TEST(percentile_uses_nearest_rank) {
+    CHECK(awdl::percentile({}, 50) == -1);
+    CHECK(near(awdl::percentile({30, 10, 20}, 50), 20));
+    std::vector<double> v;
+    for (int i = 1; i <= 100; ++i) v.push_back(i);
+    CHECK(near(awdl::percentile(v, 95), 95));
+    CHECK(near(awdl::percentile(v, 100), 100));
+    CHECK(near(awdl::percentile(v, 0), 1));
+}
+
+TEST(summarize_counts_spikes_above_median_plus_30ms) {
+    // median 20 -> spike threshold 50; 51 and 90 are spikes, 50 is not; -1 is lost.
+    const auto s = awdl::summarize({20, 20, 20, 50, 51, 90, -1, 20, 20});
+    CHECK(s.n == 9);
+    CHECK(s.lost == 1);
+    CHECK(near(s.p50, 20));
+    CHECK(near(s.max, 90));
+    CHECK(s.spikes == 2);
+    CHECK(near(s.loss, 100.0 / 9));
+}
+
+TEST(summarize_with_explicit_threshold_and_empty_input) {
+    const auto s = awdl::summarize({10, 40, 100}, 35);
+    CHECK(s.spikes == 2);
+    const auto e = awdl::summarize({});
+    CHECK(e.n == 0);
+    CHECK(e.avg == -1);
+    CHECK(e.p95 == -1);
+    CHECK(e.loss == -1);
+    CHECK(e.spikes == 0);
+}
+
+// ---- minute history ---------------------------------------------------------
+
+TEST(history_groups_samples_by_minute) {
+    awdl::MinuteHistory h(1440);
+    h.add(10, 6000);   // minute 6000
+    h.add(20, 6059);   // same minute
+    h.add(-1, 6060);   // next minute, lost
+    h.add(40, 6125);   // minute 6120
+    const auto b = h.buckets();
+    REQUIRE(b.size() == 3);
+    CHECK(b[0].start == 6000);
+    CHECK(b[0].summary.n == 2);
+    CHECK(near(b[0].summary.avg, 15));
+    CHECK(b[1].start == 6060);
+    CHECK(near(b[1].summary.loss, 100));
+    CHECK(b[2].start == 6120);
+}
+
+TEST(history_drops_minutes_older_than_capacity) {
+    awdl::MinuteHistory h(3);
+    for (int m = 0; m < 5; ++m) h.add(m, 60 * m);
+    const auto b = h.buckets();
+    REQUIRE(b.size() == 3);
+    CHECK(b.front().start == 120);
+    CHECK(b.back().start == 240);
+}
+
+TEST(history_summary_since_covers_raw_samples_of_recent_minutes) {
+    awdl::MinuteHistory h(1440);
+    h.add(500, 0);  // an old minute, outside the window
+    for (int i = 0; i < 19; ++i) h.add(10, 60 + i);
+    h.add(90, 125);  // one slow probe in the newest minute
+    h.add(-1, 126);
+    const auto s = h.summary_since(90);  // rounds down to minute 60
+    CHECK(s.n == 21);
+    CHECK(s.lost == 1);
+    CHECK(near(s.max, 90));
+    CHECK(near(s.p50, 10));
+    CHECK(near(s.p95, 10));  // exact over raw samples, not an average of minute p95s
+    CHECK(s.spikes == 1);
+    CHECK(h.summary_since(1000).n == 0);
+}
+
+// ---- event log ----------------------------------------------------------------
+
+TEST(event_log_caps_entries_but_keeps_total) {
+    awdl::EventLog log(3);
+    for (int i = 0; i < 5; ++i) log.add(1000 + i, "interface event");
+    CHECK(log.total() == 5);
+    REQUIRE(log.events().size() == 3);
+    CHECK(log.events().front().t == 1002);
+    CHECK(log.events().back().t == 1004);
+    CHECK(log.count_since(1003) == 2);
+}
+
+// ---- A/B test -----------------------------------------------------------------
+
+TEST(abtest_runs_allow_then_block_then_reports) {
+    using clock = std::chrono::steady_clock;
+    using std::chrono::seconds;
+    awdl::AbTest ab;
+    const auto t0 = clock::now();
+    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
+    REQUIRE(ab.start(t0, 10));
+    CHECK(!ab.start(t0, 10));  // already running
+    CHECK(ab.phase() == awdl::AbTest::Phase::Allow);
+    CHECK(ab.remaining(t0) == 20);
+
+    for (double v : {20.0, 90.0, 20.0, 20.0, -1.0}) ab.add_sample(v);  // AWDL allowed
+    CHECK(!ab.tick(t0 + seconds(9), 0).has_value());
+    CHECK(!ab.tick(t0 + seconds(10), 0).has_value());
+    CHECK(ab.phase() == awdl::AbTest::Phase::Block);
+    for (double v : {20.0, 21.0, 20.0, 19.0}) ab.add_sample(v);  // AWDL blocked
+
+    const auto r = ab.tick(t0 + seconds(20), 777);
+    REQUIRE(r.has_value());
+    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
+    CHECK(r->when == 777);
+    CHECK(r->seconds == 10);
+    CHECK(r->allow.n == 5);
+    CHECK(r->allow.lost == 1);
+    CHECK(r->block.n == 4);
+    // Spikes for both phases use the blocked phase's median (20) + 30 ms.
+    CHECK(r->allow.spikes == 1);
+    CHECK(r->block.spikes == 0);
+    CHECK(r->allow.avg > r->block.avg);
+}
+
+TEST(abtest_rejects_bad_durations_and_can_cancel) {
+    awdl::AbTest ab;
+    const auto t0 = std::chrono::steady_clock::now();
+    CHECK(!ab.start(t0, awdl::AbTest::kMinSeconds - 1));
+    CHECK(!ab.start(t0, awdl::AbTest::kMaxSeconds + 1));
+    REQUIRE(ab.start(t0, 5));
+    ab.cancel();
+    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
+    CHECK(!ab.tick(t0 + std::chrono::seconds(60), 0).has_value());
+}
+
+TEST(abtest_result_round_trips_through_text) {
+    awdl::AbResult r;
+    r.when = 1700000000;
+    r.seconds = 60;
+    r.allow = awdl::summarize({20, 80, 25, -1});
+    r.block = awdl::summarize({20, 21, 22});
+    const auto back = awdl::parse_ab_result(awdl::serialize_ab_result(r));
+    REQUIRE(back.has_value());
+    CHECK(back->when == r.when);
+    CHECK(back->seconds == 60);
+    CHECK(back->allow.n == 4);
+    CHECK(back->allow.lost == 1);
+    CHECK(near(back->allow.p95, r.allow.p95));
+    CHECK(back->block.spikes == r.block.spikes);
+    CHECK(!awdl::parse_ab_result("garbage").has_value());
+}
+
+// ---- games ----------------------------------------------------------------------
+
+TEST(games_are_recognised_by_process_name) {
+    CHECK(awdl::game_for_process("GeForceNOWContainer").value_or("") == "GeForce NOW");
+    CHECK(awdl::game_for_process("LeagueofLegends").value_or("") == "League of Legends");
+    CHECK(awdl::game_for_process("LeagueClient").value_or("") == "League of Legends");
+    CHECK(awdl::game_for_process("TFTClient-Mac-Shipping").value_or("") == "Teamfight Tactics");
+    CHECK(awdl::game_for_process("steam_osx").value_or("") == "Steam");
+    CHECK(awdl::game_for_process("RobloxPlayer").value_or("") == "Roblox");
+    CHECK(!awdl::game_for_process("Finder").has_value());
+    CHECK(!awdl::game_for_process("geforcenowcontainer").has_value());  // exact match
+}
+
+TEST(games_running_is_unique_and_sorted) {
+    const auto g = awdl::games_running({"LeagueClient", "Finder", "LeagueofLegends", "RobloxPlayer"});
+    REQUIRE(g.size() == 2);
+    CHECK(g[0] == "League of Legends");
+    CHECK(g[1] == "Roblox");
+}
+
+TEST(session_tracker_starts_and_ends_sessions) {
+    awdl::SessionTracker tr(2);
+    tr.update({"Roblox"}, 100);
+    REQUIRE(tr.active().size() == 1);
+    CHECK(tr.active()[0].start == 100);
+    tr.add_sample(20);
+    tr.add_sample(80);
+    tr.add_block();
+    tr.update({"Roblox", "Steam"}, 110);
+    CHECK(tr.active().size() == 2);
+    tr.add_sample(30);  // goes to both
+    tr.update({"Steam"}, 120);
+    REQUIRE(tr.finished().size() == 1);
+    const auto& s = tr.finished().back();
+    CHECK(s.name == "Roblox");
+    CHECK(s.end == 120);
+    CHECK(s.blocks == 1);
+    CHECK(s.summary.n == 3);
+    tr.update({}, 130);
+    tr.update({"Roblox"}, 140);
+    tr.update({}, 150);
+    CHECK(tr.finished().size() == 2);  // capped
+    CHECK(tr.finished().front().name == "Steam");
+}
+
+TEST(session_round_trips_through_text) {
+    awdl::GameSession s;
+    s.name = "League of Legends";
+    s.start = 100;
+    s.end = 200;
+    s.blocks = 3;
+    s.summary = awdl::summarize({20, 25, 90});
+    const auto back = awdl::parse_session(awdl::serialize_session(s));
+    REQUIRE(back.has_value());
+    CHECK(back->name == "League of Legends");
+    CHECK(back->start == 100);
+    CHECK(back->end == 200);
+    CHECK(back->blocks == 3);
+    CHECK(back->summary.n == 3);
+    CHECK(!awdl::parse_session("1 2").has_value());
+}
+
+TEST(process_list_includes_this_process) {
+    const auto names = awdl::running_process_names();
+    CHECK(names.size() > 10);
+    CHECK(std::find(names.begin(), names.end(), "unit_tests") != names.end());
+}
+
+// ---- network usage --------------------------------------------------------------
+
+TEST(nettop_parser_reads_last_block) {
+    const std::string csv =
+        ",bytes_in,bytes_out,\n"
+        "launchd.1,0,0,\n"
+        "Google Chrome He.4242,999999,999999,\n"
+        ",bytes_in,bytes_out,\n"
+        "launchd.1,0,0,\n"
+        "Google Chrome He.4242,1500,300,\n"
+        "com.apple.WebKit.Networking.811,20,10,\n"
+        "garbage line\n";
+    const auto rows = awdl::parse_nettop(csv);
+    REQUIRE(rows.size() == 3);
+    CHECK(rows[1].process == "Google Chrome He");
+    CHECK(rows[1].pid == 4242);
+    CHECK(rows[1].bytes_in == 1500);
+    CHECK(rows[1].bytes_out == 300);
+    CHECK(rows[2].process == "com.apple.WebKit.Networking");
+    CHECK(rows[2].pid == 811);
+    CHECK(awdl::parse_nettop("").empty());
+}
+
+TEST(net_usage_is_aggregated_per_process_and_sorted_by_traffic) {
+    const std::vector<awdl::NetUsage> rows = {
+        {"Google Chrome He", 10, 100, 10},
+        {"GeForceNOWStream", 20, 5000, 200},
+        {"Google Chrome He", 11, 300, 40},
+        {"idle", 30, 0, 0},
+    };
+    const auto agg = awdl::aggregate_by_process(rows);
+    REQUIRE(agg.size() == 2);  // processes with no traffic are dropped
+    CHECK(agg[0].process == "GeForceNOWStream");
+    CHECK(agg[1].process == "Google Chrome He");
+    CHECK(agg[1].bytes_in == 400);
+    CHECK(agg[1].bytes_out == 50);
+    CHECK(agg[1].pid == 11);  // the pid that moved the most, for the app icon
+}
+
+TEST(nettop_sample_runs) {
+    const auto rows = awdl::sample_net_usage(1);
+    REQUIRE(rows.has_value());
+    CHECK(!rows->empty());
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }

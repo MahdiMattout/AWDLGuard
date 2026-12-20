@@ -194,7 +194,14 @@ static NSString *Ago(NSTimeInterval secs) {
                                      target:self
                                      action:@selector(showMoreMenu:)];
     _moreButton.bordered = NO;
-    [self addFullWidth:[NSStackView stackViewWithViews:@[ _loginCheckbox, _moreButton ]]];
+    NSButton *dashboard = [NSButton buttonWithTitle:@"Open Dashboard"
+                                              image:[NSImage imageWithSystemSymbolName:@"macwindow"
+                                                              accessibilityDescription:nil]
+                                             target:self
+                                             action:@selector(openDashboard:)];
+    dashboard.controlSize = NSControlSizeSmall;
+    dashboard.font = [NSFont systemFontOfSize:11];
+    [self addFullWidth:[NSStackView stackViewWithViews:@[ _loginCheckbox, dashboard, _moreButton ]]];
 
     self.view = root;
 }
@@ -227,12 +234,18 @@ static NSString *Ago(NSTimeInterval secs) {
     if (self.onInstallHelper) self.onInstallHelper();
 }
 
+- (void)openDashboard:(id)sender {
+    if (self.onOpenDashboard) self.onOpenDashboard();
+}
+
 - (void)uninstallHelper:(id)sender {
     if (self.onUninstallHelper) self.onUninstallHelper();
 }
 
 - (void)showMoreMenu:(NSButton *)sender {
     NSMenu *menu = [NSMenu new];
+    [menu addItemWithTitle:@"Open Dashboard" action:@selector(openDashboard:) keyEquivalent:@""].target = self;
+    [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:@"Reinstall Helper…" action:@selector(installHelper:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Uninstall Helper…" action:@selector(uninstallHelper:) keyEquivalent:@""].target = self;
     [menu addItem:NSMenuItem.separatorItem];

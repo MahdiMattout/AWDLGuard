@@ -1,10 +1,15 @@
 // awdlguardd: root daemon that keeps awdl0 down and serves status to the
 // menu bar app over a Unix socket.
 
+#include "abtest.hpp"
 #include "awdl.hpp"
 #include "config.hpp"
+#include "events.hpp"
+#include "games.hpp"
+#include "history.hpp"
 #include "ipc.hpp"
 #include "pinger.hpp"
+#include "procs.hpp"
 #include "stats.hpp"
 
 #include <net/if.h>
@@ -29,6 +34,7 @@
 #include <iomanip>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -41,6 +47,17 @@ using steady = std::chrono::steady_clock;
 constexpr size_t kMaxSamples = 300;     // 5 minutes at 1 Hz kept in memory
 constexpr size_t kReportSamples = 120;  // sent to the dashboard graph
 constexpr size_t kStatsWindow = 60;     // stats cover the last minute
+constexpr size_t kMaxAbResults = 20;    // A/B results kept (and persisted)
+constexpr size_t kReportEvents = 200;   // blocked re-enables sent by EVENTS
+constexpr auto kGameScanEvery = 2s;
+
+std::time_t local_midnight(std::time_t now) {
+    std::tm tm{};
+    ::localtime_r(&now, &tm);
+    tm.tm_hour = tm.tm_min = tm.tm_sec = 0;
+    tm.tm_isdst = -1;
+    return std::mktime(&tm);
+}
 
 std::atomic<bool> g_running{true};
 void on_signal(int) { g_running = false; }
@@ -62,17 +79,32 @@ struct Options {
 
 class Daemon {
 public:
-    explicit Daemon(Options opt) : opt_(std::move(opt)), started_(std::time(nullptr)) { load_config(); }
+    explicit Daemon(Options opt) : opt_(std::move(opt)), started_(std::time(nullptr)) {
+        load_config();
+        load_state();
+    }
     int run();
 
 private:
     void load_config();
     void save_config();
+    std::string state_file(const char* name) const;
+    void load_state();
+    void save_ab_results();
+    void save_sessions();
+    bool want_down_locked() const;
     void enforce(const char* reason);
+    void restore_user_setting(const char* why);
+    void scan_games();
     void watcher_loop();
     void ping_loop();
     std::string handle(const std::string& line);
+    std::string handle_abtest(const std::string& args);
     std::string status_json(const std::string& command_error = {});
+    std::string history_json();
+    std::string events_json();
+    std::string ab_results_json();
+    std::string games_json();
 
     Options opt_;
     std::mutex m_;
@@ -84,6 +116,11 @@ private:
     std::time_t started_;
     std::string last_error_;
     std::deque<double> samples_;
+    awdl::MinuteHistory history_{1440};
+    awdl::EventLog events_{1000};
+    awdl::AbTest ab_;
+    std::deque<awdl::AbResult> ab_results_;
+    awdl::SessionTracker sessions_{50};
 };
 
 void Daemon::load_config() {
@@ -102,10 +139,54 @@ void Daemon::save_config() {
     if (!out) log("could not write config " + opt_.config);
 }
 
+// State files (A/B results, game sessions) live next to the config file.
+std::string Daemon::state_file(const char* name) const {
+    return (std::filesystem::path(opt_.config).parent_path() / name).string();
+}
+
+void Daemon::load_state() {
+    std::ifstream ab(state_file("abtests"));
+    for (std::string line; std::getline(ab, line);)
+        if (auto r = awdl::parse_ab_result(line)) ab_results_.push_back(*r);
+    while (ab_results_.size() > kMaxAbResults) ab_results_.pop_front();
+
+    std::deque<awdl::GameSession> done;
+    std::ifstream gs(state_file("sessions"));
+    for (std::string line; std::getline(gs, line);)
+        if (auto s = awdl::parse_session(line)) done.push_back(*s);
+    sessions_.restore_finished(std::move(done));
+}
+
+void Daemon::save_ab_results() {
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(opt_.config).parent_path(), ec);
+    std::ofstream out(state_file("abtests"), std::ios::trunc);
+    std::lock_guard lk(m_);
+    for (const auto& r : ab_results_) out << awdl::serialize_ab_result(r) << "\n";
+}
+
+void Daemon::save_sessions() {
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(opt_.config).parent_path(), ec);
+    std::ofstream out(state_file("sessions"), std::ios::trunc);
+    std::lock_guard lk(m_);
+    for (const auto& s : sessions_.finished()) out << awdl::serialize_session(s) << "\n";
+}
+
+// Whether awdl0 should be down right now: an A/B test overrides the guard.
+bool Daemon::want_down_locked() const {
+    switch (ab_.phase()) {
+        case awdl::AbTest::Phase::Allow: return false;
+        case awdl::AbTest::Phase::Block: return true;
+        case awdl::AbTest::Phase::Idle: break;
+    }
+    return guard_;
+}
+
 void Daemon::enforce(const char* reason) {
     {
         std::lock_guard lk(m_);
-        if (!guard_) return;
+        if (!want_down_locked()) return;
     }
     if (awdl::is_up(awdl::kInterface) != 1) return;
 
@@ -116,12 +197,47 @@ void Daemon::enforce(const char* reason) {
         ++blocks_;
         last_block_ = std::time(nullptr);
         last_error_.clear();
+        events_.add(last_block_, reason);
+        sessions_.add_block();
         log(std::string("awdl0 was up (") + reason + "), brought it down");
     } else {
         const std::string msg = "cannot bring awdl0 down: " + err;
         if (msg != last_error_) log(msg);
         last_error_ = msg;
     }
+}
+
+// After an A/B test (or a cancelled one): back to what the user chose.
+void Daemon::restore_user_setting(const char* why) {
+    bool guard;
+    {
+        std::lock_guard lk(m_);
+        guard = guard_;
+    }
+    if (guard) {
+        enforce(why);
+    } else {
+        std::string err;
+        if (!awdl::set_up(awdl::kInterface, true, &err)) log(std::string("cannot bring awdl0 up: ") + err);
+    }
+}
+
+void Daemon::scan_games() {
+    const auto running = awdl::games_running(awdl::running_process_names());
+    std::vector<std::string> started, ended;
+    {
+        std::lock_guard lk(m_);
+        std::vector<std::string> before;
+        for (const auto& g : sessions_.active()) before.push_back(g.name);
+        sessions_.update(running, std::time(nullptr));
+        for (const auto& name : running)
+            if (std::find(before.begin(), before.end(), name) == before.end()) started.push_back(name);
+        for (const auto& name : before)
+            if (std::find(running.begin(), running.end(), name) == running.end()) ended.push_back(name);
+    }
+    for (const auto& name : started) log("game started: " + name);
+    for (const auto& name : ended) log("game ended: " + name);
+    if (!ended.empty()) save_sessions();
 }
 
 void Daemon::watcher_loop() {
@@ -131,7 +247,9 @@ void Daemon::watcher_loop() {
     if (!have_watcher) log("routing socket unavailable (" + err + "), falling back to polling");
 
     enforce("startup");
+    scan_games();
     auto last_sweep = steady::now();
+    auto last_scan = steady::now();
     while (g_running) {
         if (have_watcher) {
             watcher.poll_once(1000, [this](unsigned idx, int flags) {
@@ -144,6 +262,10 @@ void Daemon::watcher_loop() {
         if (steady::now() - last_sweep >= 2s) {
             enforce("periodic check");
             last_sweep = steady::now();
+        }
+        if (steady::now() - last_scan >= kGameScanEvery) {
+            scan_games();
+            last_scan = steady::now();
         }
     }
 }
@@ -167,12 +289,37 @@ void Daemon::ping_loop() {
         }
 
         const double rtt = pinger.has_target() ? pinger.ping_once(1000) : -1.0;
+        bool now_blocking = false;
+        std::optional<awdl::AbResult> result;
         {
             std::lock_guard lk(m_);
             if (!target_dirty_) {  // drop a sample that belongs to an old target
                 samples_.push_back(rtt);
                 if (samples_.size() > kMaxSamples) samples_.pop_front();
+                history_.add(rtt, std::time(nullptr));
+                sessions_.add_sample(rtt);
+                ab_.add_sample(rtt);
             }
+            const auto before = ab_.phase();
+            result = ab_.tick(steady::now(), std::time(nullptr));
+            now_blocking = before == awdl::AbTest::Phase::Allow && ab_.phase() == awdl::AbTest::Phase::Block;
+            if (result) {
+                ab_results_.push_back(*result);
+                while (ab_results_.size() > kMaxAbResults) ab_results_.pop_front();
+            }
+        }
+        if (now_blocking) {
+            log("A/B test: AWDL phase done, now blocking");
+            enforce("A/B test");
+        }
+        if (result) {
+            char msg[160];
+            std::snprintf(msg, sizeof msg, "A/B test done: avg %.1f -> %.1f ms, p95 %.1f -> %.1f ms, spikes %zu -> %zu",
+                          result->allow.avg, result->block.avg, result->allow.p95, result->block.p95,
+                          result->allow.spikes, result->block.spikes);
+            log(msg);
+            save_ab_results();
+            restore_user_setting("A/B test finished");
         }
         const auto next = t0 + 1s;
         while (g_running && steady::now() < next) std::this_thread::sleep_for(100ms);
@@ -197,6 +344,13 @@ std::string Daemon::status_json(const std::string& command_error) {
       << ",\"target\":\"" << json_escape(target_) << "\""
       << ",\"error\":\"" << json_escape(last_error_) << "\""
       << ",\"command_error\":\"" << json_escape(command_error) << "\""
+      << ",\"blocks_today\":" << events_.count_since(local_midnight(std::time(nullptr)))
+      << ",\"abtest\":{\"phase\":\"" << awdl::phase_name(ab_.phase()) << "\",\"remaining\":"
+      << ab_.remaining(steady::now()) << ",\"seconds\":" << ab_.seconds_per_phase() << "}"
+      << ",\"games\":[";
+    for (size_t i = 0; i < sessions_.active().size(); ++i)
+        o << (i ? "," : "") << "\"" << json_escape(sessions_.active()[i].name) << "\"";
+    o << "]"
       << ",\"stats\":{\"last\":" << s.last << ",\"avg\":" << s.avg << ",\"min\":" << s.min << ",\"max\":" << s.max
       << ",\"jitter\":" << s.jitter << ",\"loss\":" << s.loss << "}"
       << ",\"samples\":[";
@@ -205,12 +359,115 @@ std::string Daemon::status_json(const std::string& command_error) {
         if (i != start) o << ",";
         o << samples_[i];
     }
-    o << "]}";
+    const std::vector<double> reported(samples_.begin() + static_cast<std::ptrdiff_t>(start), samples_.end());
+    o << "],\"summary\":" << awdl::to_json(awdl::summarize(reported)) << "}";
     return o.str();
+}
+
+std::string Daemon::history_json() {
+    std::lock_guard lk(m_);
+    std::string o = "{\"ok\":true,\"minutes\":[";
+    bool first = true;
+    for (const auto& b : history_.buckets()) {
+        o += first ? "" : ",";
+        o += "{\"t\":" + std::to_string(b.start) + "," + awdl::to_json(b.summary).substr(1);
+        first = false;
+    }
+    const std::time_t now = std::time(nullptr);
+    return o + "],\"last_hour\":" + awdl::to_json(history_.summary_since(now - 3600 + 60)) +
+           ",\"last_day\":" + awdl::to_json(history_.summary_since(now - 86400 + 60)) + "}";
+}
+
+std::string Daemon::events_json() {
+    std::lock_guard lk(m_);
+    std::string o = "{\"ok\":true,\"total\":" + std::to_string(events_.total()) +
+                    ",\"today\":" + std::to_string(events_.count_since(local_midnight(std::time(nullptr)))) +
+                    ",\"events\":[";
+    const auto& ev = events_.events();
+    const size_t start = ev.size() > kReportEvents ? ev.size() - kReportEvents : 0;
+    for (size_t i = start; i < ev.size(); ++i) {
+        o += (i != start) ? "," : "";
+        o += "{\"t\":" + std::to_string(ev[i].t) + ",\"reason\":\"" + json_escape(ev[i].reason) + "\"}";
+    }
+    return o + "]}";
+}
+
+std::string Daemon::ab_results_json() {
+    std::lock_guard lk(m_);
+    std::string o = "{\"ok\":true,\"results\":[";
+    for (size_t i = 0; i < ab_results_.size(); ++i) {
+        const auto& r = ab_results_[i];
+        o += i ? "," : "";
+        o += "{\"t\":" + std::to_string(r.when) + ",\"seconds\":" + std::to_string(r.seconds) +
+             ",\"allow\":" + awdl::to_json(r.allow) + ",\"block\":" + awdl::to_json(r.block) + "}";
+    }
+    return o + "]}";
+}
+
+std::string Daemon::games_json() {
+    std::lock_guard lk(m_);
+    auto session = [](const awdl::GameSession& s, const awdl::LatencySummary& summary) {
+        return "{\"name\":\"" + json_escape(s.name) + "\",\"kind\":\"" +
+               json_escape(awdl::game_kind(s.name).value_or("game")) + "\",\"start\":" + std::to_string(s.start) +
+               ",\"end\":" + std::to_string(s.end) + ",\"blocks\":" + std::to_string(s.blocks) +
+               ",\"summary\":" + awdl::to_json(summary) + "}";
+    };
+    std::string o = "{\"ok\":true,\"active\":[";
+    for (size_t i = 0; i < sessions_.active().size(); ++i) {
+        const auto& s = sessions_.active()[i];
+        o += (i ? "," : "") + session(s, awdl::summarize(s.samples));
+    }
+    o += "],\"sessions\":[";
+    for (size_t i = 0; i < sessions_.finished().size(); ++i) {
+        const auto& s = sessions_.finished()[i];
+        o += (i ? "," : "") + session(s, s.summary);
+    }
+    return o + "]}";
+}
+
+std::string Daemon::handle_abtest(const std::string& args) {
+    if (args == "RESULTS") return ab_results_json();
+    if (args == "CANCEL") {
+        bool was_running;
+        {
+            std::lock_guard lk(m_);
+            was_running = ab_.phase() != awdl::AbTest::Phase::Idle;
+            ab_.cancel();
+        }
+        if (was_running) {
+            log("A/B test cancelled");
+            restore_user_setting("A/B test cancelled");
+        }
+        return status_json();
+    }
+    if (args == "START" || args.rfind("START ", 0) == 0) {
+        const std::string n = args.size() > 6 ? args.substr(6) : "";
+        char* end = nullptr;
+        const long secs = n.empty() ? 0 : std::strtol(n.c_str(), &end, 10);
+        if (n.empty() || *end != '\0' || secs < awdl::AbTest::kMinSeconds || secs > awdl::AbTest::kMaxSeconds)
+            return status_json("test length must be 2-300 seconds");
+        bool started;
+        {
+            std::lock_guard lk(m_);
+            started = ab_.start(steady::now(), static_cast<int>(secs));
+        }
+        // status_json() takes m_ itself, so only call it once the lock is released.
+        if (!started) return status_json("a test is already running");
+        log("A/B test started: " + std::to_string(secs) + " s with AWDL allowed, then " + std::to_string(secs) +
+            " s blocked");
+        std::string err;
+        if (!awdl::set_up(awdl::kInterface, true, &err)) log("A/B test: cannot bring awdl0 up: " + err);
+        return status_json();
+    }
+    return status_json("unknown command");
 }
 
 std::string Daemon::handle(const std::string& line) {
     if (line == "STATUS") return status_json();
+    if (line == "HISTORY") return history_json();
+    if (line == "EVENTS") return events_json();
+    if (line == "GAMES") return games_json();
+    if (line.rfind("ABTEST ", 0) == 0) return handle_abtest(line.substr(7));
 
     if (line == "GUARD ON" || line == "GUARD OFF") {
         const bool on = (line == "GUARD ON");
