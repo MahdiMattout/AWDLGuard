@@ -13,3 +13,6 @@ Build and test:
 ```bash
 cmake -S . -B build && cmake --build build --parallel && ctest --test-dir build --output-on-failure
 ```
+
+To hunt for and fix bugs iteratively (one issue and one PR per bug, until a deadline), use
+the `improve-loop` skill (`.claude/skills/improve-loop/SKILL.md`).
