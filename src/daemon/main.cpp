@@ -477,9 +477,14 @@ std::string Daemon::handle(const std::string& line) {
         }
         save_config();
         log(on ? "guard enabled" : "guard disabled");
+        bool test_blocking;
+        {
+            std::lock_guard lk(m_);
+            test_blocking = want_down_locked();  // only true with the guard off during an A/B test's blocked phase
+        }
         if (on) {
             enforce("guard enabled");
-        } else {
+        } else if (!test_blocking) {  // otherwise the setting applies when the test ends
             std::string err;
             if (!awdl::set_up(awdl::kInterface, true, &err)) {
                 std::lock_guard lk(m_);
