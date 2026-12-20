@@ -411,7 +411,7 @@
       "now" : "11 ms",
       "p95" : "11 ms",
       "shield_tone" : "accent",
-      "subline" : "A\/B test running: AWDL is allowed for this phase, 1m 15s left."
+      "subline" : "A\/B test running: AWDL is allowed for this phase, 15s left."
     },
     "measuring_block" : {
       "avg" : "11 ms",
