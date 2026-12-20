@@ -1,120 +1,79 @@
 # AWDLGuard
 
-A personal macOS (Apple Silicon) utility, written in C++, that keeps the `awdl0`
-(Apple Wireless Direct Link) interface down to stop the periodic Wi-Fi latency
-spikes it causes during cloud gaming (GeForce NOW), with a live menu bar popover and a
-desktop dashboard window.
+AWDLGuard stops the Wi-Fi lag spikes macOS causes during cloud gaming (GeForce NOW,
+Parsec, Moonlight…) and online games (League of Legends, …). It keeps AWDL off while
+you play, shows your live ping in the menu bar, and can measure how much ping it saves you.
 
-## How it works
+AWDL (Apple Wireless Direct Link) is the Wi-Fi link behind AirDrop, AirPlay and
+Sidecar. To keep it ready, your Mac's Wi-Fi keeps briefly leaving your network to
+listen on other channels, and every time it does, your ping spikes. AWDLGuard keeps
+AWDL switched off, and switches it off again whenever macOS turns it back on.
 
-| Piece | Language | Runs as | Job |
-|---|---|---|---|
-| `awdlguardd` | C++20 | root, via launchd | Listens on a `PF_ROUTE` socket for `RTM_IFINFO` events and clears `IFF_UP` on `awdl0` (`ioctl SIOCSIFFLAGS`) the instant macOS re-enables it, with a 2 s sweep as a safety net. Pings a target once a second (ICMP) and keeps 24 hours of per-minute latency, a log of blocked re-enables, game and streaming sessions (spotted by process name every 2 s) and A/B test results. |
-| `AWDLGuard.app` | Objective-C++ over the C++ core | you, in the menu bar | Polls the daemon every second over `/var/run/awdlguard.sock` and shows guard state, `awdl0` state, blocked re-enables, a 2-minute latency graph and avg / jitter / max / loss. **Open Dashboard** opens the desktop window (below). |
+Works on macOS 13 Ventura or later, on Apple silicon and Intel Macs.
 
-When the daemon stops (or you switch the guard off) it brings `awdl0` back up,
-so AirDrop, Sidecar and Universal Control work again.
+## Download
 
-Settings (guard on/off, ping target) persist in
-`/Library/Application Support/AWDLGuard/config`; the last 20 A/B results and 50 game
-sessions in `abtests` and `sessions` next to it. Log: `/var/log/awdlguard.log`.
-
-## Dashboard window
-
-Open it from the menu bar popover (**Open Dashboard**) or by opening AWDLGuard again from
-Finder or Spotlight. While it is open the app has a Dock icon and a menu bar (⌘1–⌘5 switch
-tabs); closing it goes back to menu-bar-only.
-
-| Tab | Shows |
-|---|---|
-| Overview | Protected / AWDL active / guard off, today's blocked re-enables, live ping, avg, p95, jitter, loss, the 2-minute graph, the latest "ping saved" and the games running now. |
-| Latency | 2 minutes (per second), 1 hour or 24 hours (per minute): average line, a band up to each minute's p95, lost probes and minutes with spikes, plus exact avg / median / p95 / max / jitter / loss / spike counts for the range. |
-| Ping Saved | The A/B test: pings with AWDL **allowed** for N seconds, then **blocked** for N seconds, and compares the two (p95 and spikes matter most). Run it while your game or stream is open. Earlier results stay listed. |
-| Apps | Games and streaming apps (GeForce NOW, League of Legends, TFT, Steam, Roblox, Moonlight, Parsec, …) with per-session latency and blocks; live per-app network usage (from `nettop`); the Apple features that need AWDL and whether they are available. |
-| Activity | Every blocked re-enable with its time and cause. |
-
-A spike is a probe more than 30 ms above the median. During an A/B test the daemon
-lets AWDL up for the first phase even with the guard on, forces it down for the second
-even with the guard off, then puts your setting back.
-
-## Build
-
-Needs Xcode command line tools and CMake. macOS 13+.
-
-```bash
-cmake -S . -B build && cmake --build build
-```
+Get `AWDLGuard-<version>.dmg` from the
+[latest release](https://github.com/MahdiMattout/AWDLGuard/releases/latest).
 
 ## Install
 
-1. Build the disk image (or download `AWDLGuard-<version>.dmg` from a CI run's artifacts):
-   ```bash
-   cmake --build build --target dmg
-   ```
-2. Open `build/AWDLGuard-<version>.dmg` and drag **AWDLGuard** into **Applications**.
-3. Open AWDLGuard from Applications. It offers to **Install Helper**; enter your admin
-   password. The helper (the daemon) starts right away and at every boot.
-4. Tick **Open at login** in the menu bar dashboard.
+1. Open the DMG and drag **AWDLGuard** into **Applications**.
+2. Open AWDLGuard from Applications. The first time, macOS says it can't check the app
+   for malware: click **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down to the message about
+   AWDLGuard and click **Open Anyway**, then confirm with your password. You only do this once.
+4. AWDLGuard asks to install its helper: click **Install Helper** and enter your password.
+   The helper is the small background service that keeps AWDL off; it starts at every boot.
 
-The app carries its own copy of the daemon in `Contents/Resources/helper`. When you
-install a newer app, it sees that the running helper's version doesn't match and offers
-**Update Helper**. **⋯ → Uninstall Helper…** removes the daemon and its settings and turns
-AWDL back on; then drag the app to the Trash.
+AWDLGuard then lives in the menu bar. Tick **Open at login** in its panel to have it
+there after a restart too.
 
-The app is ad-hoc signed, not notarized. A DMG copied from another Mac or downloaded from
-CI is quarantined: the first time, right-click AWDLGuard → **Open**, or allow it under
-System Settings → Privacy & Security.
+**Why the warning in step 2?** macOS only opens apps without asking if their developer
+pays for Apple's Developer Program and sends each build to Apple for checking.
+AWDLGuard doesn't go through that, so you approve it yourself once.
 
-Developer shortcut from a local build (same bundled scripts, no DMG):
+## Using it
 
-```bash
-sudo ./scripts/install.sh
-```
+Click the AWDLGuard icon in the menu bar to see whether AWDL is blocked, your live ping
+and the last two minutes of latency. The **Block AWDL** switch turns protection on and off.
 
-```bash
-sudo ./scripts/uninstall.sh
-```
+**Open Dashboard** opens the full window (so does opening AWDLGuard again):
 
-## Handy commands
+| Tab | What it shows |
+|---|---|
+| Overview | Whether you're protected, how often macOS tried to turn AWDL back on today, live ping, jitter and packet loss, and the games running now. |
+| Latency | Your ping over the last 2 minutes, hour or day: average, worst moments, spikes and lost packets. |
+| Ping Saved | Measures how much ping blocking AWDL saves you (below). |
+| Apps | Games and streaming apps it has seen, with your ping during each session; which apps are using the network right now; and which Apple features are available. |
+| Activity | Every time macOS turned AWDL back on and AWDLGuard switched it off. |
 
-```bash
-./build/awdlguardd --probe 1.1.1.1          # awdl0 state + 5 pings, no root needed
-echo STATUS | nc -U /var/run/awdlguard.sock  # raw daemon status JSON
-```
+### How much ping does it save?
 
-Protocol (one line in, one JSON line out): `STATUS`, `GUARD ON`, `GUARD OFF`, `TARGET <host>`,
-`HISTORY` (per-minute buckets plus `last_hour` / `last_day` summaries), `EVENTS`, `GAMES`,
-`ABTEST START <2-300>`, `ABTEST CANCEL`, `ABTEST RESULTS`.
-`STATUS` includes the daemon `version`, `blocks_today`, the A/B test state (`abtest`),
-running `games` and a `summary` of the reported samples; `awdlguardd --version` prints the version.
+Open the **Ping Saved** tab while your game or stream is running, pick a length and
+click **Run Test**. AWDLGuard pings with AWDL allowed for that long, then with AWDL
+blocked for the same time, and shows the difference. Spikes and the p95 (your ping
+in the worst 5% of moments) are where it matters most. Your Block AWDL setting is
+restored when the test ends.
 
-## Tests and CI
+### What's off while AWDL is blocked
 
-```bash
-ctest --test-dir build --output-on-failure
-```
+AirDrop, AirPlay to Mac, Sidecar, Universal Control, Continuity Camera and iPhone
+Mirroring need AWDL. Switch **Block AWDL** off to use them; it takes effect at once.
+Switch it back on before you play.
 
-- `tests/unit_tests.cpp`: the C++ core (config, stats and percentiles, minute history,
-  event log, A/B test, game detection and sessions, process list, `nettop` parsing,
-  interface control, pinger, IPC).
-- `tests/daemon_tests.cpp`: runs the real `awdlguardd` on a temp socket and config and
-  drives it through the socket protocol, including a full A/B test and a stand-in game
-  process (`tests/fake_game.cpp`, built as `RobloxPlayer`).
-- `tests/helper_scripts_test.sh`: checks the helper bundled in the app and runs its
-  install/uninstall scripts against a temp prefix.
-- `tests/dmg_test.sh`: builds the DMG, mounts it and checks its contents.
+## Update
 
-None of it needs root or internet access. Actually taking `awdl0` down needs root, so it
-is only checked by hand. GitHub Actions (`.github/workflows/ci.yml`) builds, checks that
-the binaries are arm64, runs the tests and uploads the DMG on every PR and push to `main`.
+Quit AWDLGuard (menu bar icon → **⋯** → **Quit AWDLGuard**), download the new DMG,
+replace the app in Applications and open it. It asks to update its helper: click
+**Update Helper**.
 
-Changes go through the `change-workflow` skill: branch, test first, full suite green, PR.
+## Uninstall
 
-## Running the app against a test daemon
+Menu bar icon → **⋯** → **Uninstall Helper…**. This removes the helper and its
+settings and turns AWDL back on. Then drag AWDLGuard from Applications to the Trash.
 
-```bash
-./build/awdlguardd --socket /tmp/awdlguard-test.sock --config /tmp/awdlguard-test.conf
-AWDLGUARD_SOCKET=/tmp/awdlguard-test.sock ./build/AWDLGuard.app/Contents/MacOS/AWDLGuard -OpenDashboardAtLaunch YES
-```
+## Building it yourself
 
-Without root the daemon can't change `awdl0` and says so in the dashboard; everything else works.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for how it works, building from source,
+tests and publishing a release.

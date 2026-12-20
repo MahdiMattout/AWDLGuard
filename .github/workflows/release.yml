@@ -1,0 +1,49 @@
+name: Release
+
+# Push a tag vX.Y.Z matching the version in CMakeLists.txt (e.g. v0.3.0) to
+# build, test and publish AWDLGuard-X.Y.Z.dmg as a GitHub release.
+# vX.Y.Z-<anything> (e.g. v0.3.0-rc.1) publishes a pre-release instead.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write  # create the release
+
+jobs:
+  release:
+    name: Build, test and publish
+    runs-on: macos-15  # Apple silicon runner; builds universal binaries
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Version from tag
+        run: |
+          version="$(bash scripts/release-version.sh "$GITHUB_REF_NAME")"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Releasing AWDLGuard $version from $GITHUB_REF_NAME"
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -V
+
+      - name: Build disk image
+        run: cmake --build build --target dmg
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dmg="build/AWDLGuard-$VERSION.dmg"
+          bash scripts/release-notes.sh "$VERSION" "$dmg" > build/release-notes.md
+          flags=(--verify-tag)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "$dmg" \
+            --title "AWDLGuard $VERSION" --notes-file build/release-notes.md "${flags[@]}"

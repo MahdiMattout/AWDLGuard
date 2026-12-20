@@ -35,17 +35,20 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
-      - name: Check binaries are native arm64
+      - name: Check binaries are universal (Apple silicon + Intel)
         run: |
           for f in build/awdlguardd build/AWDLGuard.app/Contents/MacOS/AWDLGuard \
                    build/AWDLGuard.app/Contents/Resources/helper/awdlguardd; do
             archs="$(lipo -archs "$f")"
             echo "$f: $archs"
-            if [ "$archs" != "arm64" ]; then
-              echo "::error file=$f::expected arm64, got $archs"
+            if [ "$archs" != "x86_64 arm64" ]; then
+              echo "::error file=$f::expected x86_64 arm64, got $archs"
               exit 1
             fi
           done
+          # unit_tests_intel and daemon_tests_intel run the Intel half; they are
+          # skipped if the runner has no Rosetta.
+          arch -x86_64 /usr/bin/true && echo "Rosetta: available" || echo "::warning::Rosetta is not installed; the Intel test runs will be skipped"
 
       - name: Test
         run: ctest --test-dir build --output-on-failure -V

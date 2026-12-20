@@ -57,9 +57,9 @@ Pick the case that matches the change:
 - Existing tests must pass unmodified. If an existing test had to be changed,
   that is a behavioral change: say so explicitly to the user and in the PR,
   with the reason. Never weaken or delete a test just to get green.
-- Confirm the binaries are still native Apple silicon:
+- Confirm the binaries are still universal (Apple silicon + Intel):
   `for f in build/awdlguardd build/AWDLGuard.app/Contents/MacOS/AWDLGuard; do lipo -archs "$f"; done`
-  must print `arm64` for both.
+  must print `x86_64 arm64` for both (the `architectures` test checks this too).
 - Things CI can't cover (anything needing root, such as actually taking `awdl0`
   down, and how the menu bar UI looks) must be checked by hand or listed in the PR
   as "not verified".

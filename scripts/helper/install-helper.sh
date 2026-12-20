@@ -44,6 +44,9 @@ fi
 install -d -m 755 ${OWN[@]+"${OWN[@]}"} "$DAEMON_DIR"
 install -m 755 ${OWN[@]+"${OWN[@]}"} "$SRC/awdlguardd" "$DAEMON_DIR/awdlguardd"
 install -m 644 ${OWN[@]+"${OWN[@]}"} "$SRC/$LABEL.plist" "$PLIST"
+# An app from a downloaded DMG is quarantined, and install copies the flag. The
+# user already approved the app, so don't let Gatekeeper stop the daemon at boot.
+xattr -d com.apple.quarantine "$DAEMON_DIR/awdlguardd" "$PLIST" 2>/dev/null || true
 
 if [[ -n "$PREFIX" ]]; then
   echo "installed under $PREFIX"

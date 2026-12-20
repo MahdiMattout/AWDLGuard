@@ -14,7 +14,7 @@ check() { local name="$1"; shift; if "$@"; then ok "$name"; else fail "$name"; f
 
 # --- bundle layout ------------------------------------------------------------
 check "bundle has daemon binary"        test -x "$HELPER/awdlguardd"
-check "bundled daemon is arm64"         bash -c "[ \"\$(lipo -archs '$HELPER/awdlguardd' 2>/dev/null)\" = arm64 ]"
+check "bundled daemon is universal"     bash -c "[ \"\$(lipo -archs '$HELPER/awdlguardd' 2>/dev/null)\" = 'x86_64 arm64' ]"
 check "bundle has launchd plist"        plutil -lint -s "$HELPER/$LABEL.plist"
 check "bundle has install script"       test -x "$HELPER/install-helper.sh"
 check "bundle has uninstall script"     test -x "$HELPER/uninstall-helper.sh"
@@ -36,6 +36,18 @@ check "plist is not world-writable"     bash -c "[ \"\$(stat -f %Lp '$PREFIX/Lib
 # Reinstall over an existing install must work (update path).
 AWDLGUARD_TEST_PREFIX="$PREFIX" "$HELPER/install-helper.sh" "$APP" >/dev/null 2>&1
 check "reinstall succeeds"              test $? -eq 0
+
+# An app from a downloaded DMG carries the quarantine flag on every file. The
+# installed daemon must not, or launchd's Gatekeeper check can block it.
+QAPP="$PREFIX/q/AWDLGuard.app"
+QPREFIX="$PREFIX/qprefix"
+mkdir -p "$PREFIX/q" "$QPREFIX"
+ditto "$APP" "$QAPP"
+xattr -w com.apple.quarantine "0081;00000000;Safari;" "$QAPP/Contents/Resources/helper/awdlguardd"
+AWDLGUARD_TEST_PREFIX="$QPREFIX" "$QAPP/Contents/Resources/helper/install-helper.sh" "$QAPP" >/dev/null 2>&1
+check "install from quarantined app succeeds" test $? -eq 0
+check "installed daemon is not quarantined" \
+  bash -c "! xattr -p com.apple.quarantine '$QPREFIX/usr/local/libexec/awdlguardd' >/dev/null 2>&1"
 
 # Rejects a path that is not an AWDLGuard bundle.
 AWDLGUARD_TEST_PREFIX="$PREFIX" "$HELPER/install-helper.sh" /tmp >/dev/null 2>&1

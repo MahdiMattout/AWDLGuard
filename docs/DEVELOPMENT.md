@@ -1,0 +1,135 @@
+# Developing AWDLGuard
+
+How it works, building from source, tests and releases. For installing and using the
+app, see the [README](../README.md).
+
+## How it works
+
+| Piece | Language | Runs as | Job |
+|---|---|---|---|
+| `awdlguardd` | C++20 | root, via launchd | Listens on a `PF_ROUTE` socket for `RTM_IFINFO` events and clears `IFF_UP` on `awdl0` (`ioctl SIOCSIFFLAGS`) the instant macOS re-enables it, with a 2 s sweep as a safety net. Pings a target once a second (ICMP) and keeps 24 hours of per-minute latency, a log of blocked re-enables, game and streaming sessions (spotted by process name every 2 s) and A/B test results. |
+| `AWDLGuard.app` | Objective-C++ over the C++ core | the user, in the menu bar | Polls the daemon every second over `/var/run/awdlguard.sock` and shows guard state, `awdl0` state, blocked re-enables, a 2-minute latency graph and avg / jitter / max / loss. **Open Dashboard** opens the desktop window. |
+
+When the daemon stops (or the guard is switched off) it brings `awdl0` back up, so
+AirDrop, Sidecar and Universal Control work again.
+
+Settings (guard on/off, ping target) persist in
+`/Library/Application Support/AWDLGuard/config`; the last 20 A/B results and 50 game
+sessions in `abtests` and `sessions` next to it. Log: `/var/log/awdlguard.log`.
+
+Dashboard details:
+
+- A spike is a probe more than 30 ms above the median.
+- During an A/B test the daemon lets AWDL up for the first phase even with the guard on,
+  forces it down for the second even with the guard off, then puts the setting back.
+- Per-app network usage comes from `nettop`, which cuts process names at 15 characters;
+  the app looks up the full name by pid.
+
+### Helper install
+
+The app carries its own copy of the daemon, its launchd plist and the install and
+uninstall scripts in `Contents/Resources/helper`. **Install Helper** runs
+`install-helper.sh` through the macOS administrator prompt; it copies the daemon to
+`/usr/local/libexec/awdlguardd` and the plist to
+`/Library/LaunchDaemons/local.awdlguard.daemon.plist`, clears the download quarantine
+flag on both, and starts the job. When the running daemon's version differs from the
+app's, the app offers **Update Helper**. **⋯ → Uninstall Helper…** runs
+`uninstall-helper.sh`, which removes the daemon and its settings and turns AWDL back on.
+
+## Build
+
+Needs the Xcode command line tools and CMake 3.24+. Builds universal binaries
+(Apple silicon + Intel) for macOS 13+.
+
+```bash
+cmake -S . -B build && cmake --build build --parallel
+```
+
+Disk image: `cmake --build build --target dmg` writes `build/AWDLGuard-<version>.dmg`.
+
+Install straight from a local build (same bundled scripts, no DMG):
+
+```bash
+sudo ./scripts/install.sh
+```
+
+```bash
+sudo ./scripts/uninstall.sh
+```
+
+## Handy commands
+
+```bash
+./build/awdlguardd --probe 1.1.1.1          # awdl0 state + 5 pings
+echo STATUS | nc -U /var/run/awdlguard.sock  # raw daemon status JSON
+```
+
+Protocol (one line in, one JSON line out): `STATUS`, `GUARD ON`, `GUARD OFF`, `TARGET <host>`,
+`HISTORY` (per-minute buckets plus `last_hour` / `last_day` summaries), `EVENTS`, `GAMES`,
+`ABTEST START <2-300>`, `ABTEST CANCEL`, `ABTEST RESULTS`.
+`STATUS` includes the daemon `version`, `blocks_today`, the A/B test state (`abtest`),
+running `games` and a `summary` of the reported samples; `awdlguardd --version` prints the version.
+
+Run the app against a separate daemon on its own socket and config:
+
+```bash
+./build/awdlguardd --socket /tmp/awdlguard-test.sock --config /tmp/awdlguard-test.conf
+```
+
+```bash
+AWDLGUARD_SOCKET=/tmp/awdlguard-test.sock ./build/AWDLGuard.app/Contents/MacOS/AWDLGuard -OpenDashboardAtLaunch YES
+```
+
+## Tests
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+- `unit_tests` (`tests/unit_tests.cpp`): the C++ core (config, stats and percentiles,
+  minute history, event log, A/B test, game detection and sessions, process list,
+  `nettop` parsing and sampling, interface control, pinger, IPC).
+- `daemon_tests` (`tests/daemon_tests.cpp`): runs the real `awdlguardd` on a temporary
+  socket and config and drives it through the socket protocol, including a full A/B test
+  and a stand-in game process (`tests/fake_game.cpp`, built as `RobloxPlayer`).
+- `helper_scripts` (`tests/helper_scripts_test.sh`): checks the helper bundled in the app
+  and runs its install and uninstall scripts against a temporary prefix, including an
+  install from a quarantined (downloaded) copy of the app.
+- `dmg` (`tests/dmg_test.sh`): builds the DMG, mounts it and checks its contents.
+- `release` (`tests/release_test.sh`): the release tag check and release notes.
+- `architectures` (`tests/archs_test.sh`): every shipped binary is universal and the
+  daemon starts as either architecture.
+- `unit_tests_intel`, `daemon_tests_intel`: the two suites again as Intel code under
+  Rosetta (`tests/run_intel.sh`); skipped on a Mac without Rosetta.
+
+Changes go through the `change-workflow` skill
+(`.claude/skills/change-workflow/SKILL.md`): branch, test first, full suite green, PR.
+
+## CI and releases
+
+`.github/workflows/ci.yml` runs on every pull request and push to `main`: it builds,
+checks the binaries are universal, runs the tests and uploads the DMG as a workflow
+artifact.
+
+`.github/workflows/release.yml` publishes a release. To cut one:
+
+1. Bump `VERSION` in `project(AWDLGuard VERSION …)` in `CMakeLists.txt` on a branch and
+   merge it.
+2. Tag the merged commit on `main` and push the tag:
+
+   ```bash
+   git switch main && git pull --ff-only
+   ```
+
+   ```bash
+   git tag v0.3.0 && git push origin v0.3.0
+   ```
+
+The workflow checks the tag matches the version (`scripts/release-version.sh`), builds,
+runs the full suite, builds the DMG and creates the GitHub release with the DMG attached
+and install notes (`scripts/release-notes.sh`). A tag like `v0.3.0-rc.1` publishes a
+pre-release instead.
+
+The app is ad-hoc signed and not notarized, so a downloaded copy needs **Open Anyway**
+once (see the README). Signing with a Developer ID and notarizing would remove that step;
+it needs an Apple Developer Program membership.
