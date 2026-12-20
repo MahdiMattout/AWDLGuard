@@ -19,20 +19,25 @@ enum Fmt {
     // "12 ms", "3.4 ms"; "—" when missing or negative.
     static func ms(_ v: Double?) -> String {
         guard let v, v >= 0 else { return "—" }
-        return String(format: v < 10 ? "%.1f ms" : "%.0f ms", v)
+        // One decimal below 10 ms, unless it rounds up to "10.0" (9.96): then "10 ms" like 10 itself.
+        let oneDecimal = String(format: "%.1f", v)
+        return v < 10 && oneDecimal != "10.0" ? "\(oneDecimal) ms" : String(format: "%.0f ms", v)
     }
 
     // "38 ms less" / "4 ms more" / "no change" (positive = blocking helped).
     static func saved(_ ms: Double) -> String {
-        if abs(ms) < 0.5 { return "no change" }
-        return String(format: "%.0f ms %@", abs(ms), ms > 0 ? "less" : "more")
+        let r = abs(ms).rounded()  // half away from zero: 0.5 ms is "1 ms", never "0 ms less"
+        if r == 0 { return "no change" }
+        return String(format: "%.0f ms %@", r, ms > 0 ? "less" : "more")
     }
 
+    // Whole units, rounded down: 59.6 s is "59s ago", 90 s is "1m ago".
     static func ago(_ secs: Double) -> String {
-        if secs < 60 { return String(format: "%.0fs ago", Swift.max(secs, 0)) }
-        if secs < 3600 { return String(format: "%.0fm ago", secs / 60) }
-        if secs < 86400 { return String(format: "%.0fh ago", secs / 3600) }
-        return String(format: "%.0fd ago", secs / 86400)
+        let s = secs.isFinite ? Int64(Swift.min(Swift.max(secs, 0), 1e15)) : 0
+        if s < 60 { return "\(s)s ago" }
+        if s < 3600 { return "\(s / 60)m ago" }
+        if s < 86400 { return "\(s / 3600)h ago" }
+        return "\(s / 86400)d ago"
     }
 
     // "1h 05m", "4m 10s", "12s".
@@ -66,8 +71,9 @@ enum Fmt {
 
     static func rate(_ bps: Double) -> String {
         if bps < 1 { return "—" }
-        if bps < 1000 { return String(format: "%.0f B/s", bps) }
-        if bps < 1000 * 1000 { return String(format: "%.1f KB/s", bps / 1000) }
+        // Switch units where the rounded value would reach 1000.
+        if bps < 999.5 { return String(format: "%.0f B/s", bps) }
+        if bps < 999_950 { return String(format: "%.1f KB/s", bps / 1000) }
         return String(format: "%.1f MB/s", bps / 1000 / 1000)
     }
 
