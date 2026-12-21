@@ -14,8 +14,13 @@
 #include "stats.hpp"
 #include "test.hpp"
 
+#include <signal.h>
+#include <spawn.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+extern char** environ;
 
 #include <algorithm>
 #include <chrono>
@@ -457,14 +462,21 @@ TEST(abtest_result_round_trips_through_text) {
 // ---- games ----------------------------------------------------------------------
 
 TEST(games_are_recognised_by_process_name) {
-    CHECK(awdl::game_for_process("GeForceNOWContainer").value_or("") == "GeForce NOW");
+    CHECK(awdl::game_for_process("GeForceNOW").value_or("") == "GeForce NOW");
+    CHECK(awdl::game_for_process("GeForceNOWStreamer").value_or("") == "GeForce NOW");
     CHECK(awdl::game_for_process("LeagueofLegends").value_or("") == "League of Legends");
     CHECK(awdl::game_for_process("LeagueClient").value_or("") == "League of Legends");
     CHECK(awdl::game_for_process("TFTClient-Mac-Shipping").value_or("") == "Teamfight Tactics");
     CHECK(awdl::game_for_process("steam_osx").value_or("") == "Steam");
     CHECK(awdl::game_for_process("RobloxPlayer").value_or("") == "Roblox");
     CHECK(!awdl::game_for_process("Finder").has_value());
-    CHECK(!awdl::game_for_process("geforcenowcontainer").has_value());  // exact match
+    CHECK(!awdl::game_for_process("geforcenow").has_value());  // exact match
+}
+
+// GeForce NOW's container process can keep running for days after the app quits.
+TEST(issue_49_geforce_now_container_alone_is_not_playing) {
+    CHECK(!awdl::game_for_process("GeForceNOWContainer").has_value());
+    CHECK(awdl::games_running({"GeForceNOWContainer", "Finder"}).empty());
 }
 
 TEST(games_running_is_unique_and_sorted) {
@@ -517,9 +529,46 @@ TEST(session_round_trips_through_text) {
 }
 
 TEST(process_list_includes_this_process) {
+    // Not a count: without macOS's own programs (#49) a bare CI runner lists only a few.
     const auto names = awdl::running_process_names();
-    CHECK(names.size() > 10);
     CHECK(std::find(names.begin(), names.end(), "unit_tests") != names.end());
+}
+
+// Apple's Siri/Spotlight service is called parsecd, like Parsec's: macOS's own programs are never games.
+TEST(issue_49_macos_programs_are_not_games) {
+    CHECK(awdl::is_macos_program("/System/Library/PrivateFrameworks/CoreParsec.framework/parsecd"));
+    CHECK(awdl::is_macos_program("/usr/libexec/trustd"));
+    CHECK(awdl::is_macos_program("/usr/sbin/mDNSResponder"));
+    CHECK(awdl::is_macos_program("/bin/sleep"));
+    CHECK(awdl::is_macos_program("/sbin/launchd"));
+    CHECK(!awdl::is_macos_program("/Applications/Parsec.app/Contents/MacOS/parsecd"));
+    CHECK(!awdl::is_macos_program("/Applications/GeForceNOW.app/Contents/MacOS/GeForceNOW"));
+    CHECK(!awdl::is_macos_program("/usr/local/libexec/awdlguardd"));
+    CHECK(!awdl::is_macos_program("/System/Volumes/Data/Applications/Steam.app/Contents/MacOS/steam_osx"));
+    CHECK(!awdl::is_macos_program("/opt/homebrew/bin/moonlight"));
+    CHECK(!awdl::is_macos_program(""));
+
+    // A running copy of /bin/sleep is listed under its own name, the original isn't.
+    char dir[] = "/tmp/awdlguard-procs-XXXXXX";
+    REQUIRE(::mkdtemp(dir) != nullptr);
+    const std::string copy = std::string(dir) + "/awdlg_issue49";
+    REQUIRE(std::system(("cp /bin/sleep " + copy).c_str()) == 0);
+    pid_t system_pid = 0, copy_pid = 0;
+    char arg[] = "30";
+    char sys_path[] = "/bin/sleep";
+    char* sys_argv[] = {sys_path, arg, nullptr};
+    char* copy_argv[] = {const_cast<char*>(copy.c_str()), arg, nullptr};
+    REQUIRE(::posix_spawn(&system_pid, sys_path, nullptr, nullptr, sys_argv, environ) == 0);
+    REQUIRE(::posix_spawn(&copy_pid, copy.c_str(), nullptr, nullptr, copy_argv, environ) == 0);
+    const auto names = awdl::running_process_names();
+    ::kill(system_pid, SIGKILL);
+    ::kill(copy_pid, SIGKILL);
+    ::waitpid(system_pid, nullptr, 0);
+    ::waitpid(copy_pid, nullptr, 0);
+    std::remove(copy.c_str());
+    ::rmdir(dir);
+    CHECK(std::find(names.begin(), names.end(), "awdlg_issue49") != names.end());
+    CHECK(std::find(names.begin(), names.end(), "sleep") == names.end());
 }
 
 // ---- network usage --------------------------------------------------------------
