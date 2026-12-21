@@ -169,13 +169,15 @@ if(AWDLGUARD_BUILD_TESTS)
   target_link_libraries(daemon_tests PRIVATE awdlcore)
   target_include_directories(daemon_tests PRIVATE tests)
   target_compile_options(daemon_tests PRIVATE ${WARNINGS})
-  # Stand-in game process: the daemon must see a process named RobloxPlayer.
+  # Stand-in game process, under a name no real game uses: the installed helper sees it
+  # too. Only a helper started with AWDLGUARD_TEST_GAME set to that name counts it.
   add_executable(fake_game tests/fake_game.cpp)
-  set_target_properties(fake_game PROPERTIES OUTPUT_NAME RobloxPlayer
+  set_target_properties(fake_game PROPERTIES OUTPUT_NAME awdlguard-test-game
                                              RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/fakegame)
   target_compile_definitions(daemon_tests PRIVATE
     AWDLGUARDD_PATH="$<TARGET_FILE:awdlguardd>"
-    FAKE_GAME_PATH="$<TARGET_FILE:fake_game>")
+    FAKE_GAME_PATH="$<TARGET_FILE:fake_game>"
+    FAKE_GAME_NAME="$<TARGET_FILE_NAME:fake_game>")
   add_dependencies(daemon_tests awdlguardd fake_game)
   add_test(NAME daemon_tests COMMAND daemon_tests)
   set_tests_properties(daemon_tests PROPERTIES TIMEOUT 120)

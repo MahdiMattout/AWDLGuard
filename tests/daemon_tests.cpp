@@ -3,6 +3,7 @@
 // They need no root; anything that would need root is checked as "refused".
 
 #include "awdl.hpp"
+#include "games.hpp"
 #include "ipc.hpp"
 #include "procs.hpp"
 #include "test.hpp"
@@ -27,7 +28,7 @@
 #error "AWDLGUARDD_PATH must point at the awdlguardd binary"
 #endif
 #ifndef FAKE_GAME_PATH
-#error "FAKE_GAME_PATH must point at the fake game binary (named RobloxPlayer)"
+#error "FAKE_GAME_PATH must point at the fake game binary (awdlguard-test-game)"
 #endif
 
 extern char** environ;
@@ -479,27 +480,34 @@ TEST(abtest_cannot_start_twice_and_can_be_cancelled) {
     CHECK(section(f.daemon.send("ABTEST RESULTS"), "results") == "[]");
 }
 
+// The installed helper sees every process on the Mac, test runs included.
+TEST(issue_51_test_game_is_unknown_to_a_normal_helper) {
+    CHECK(!awdl::game_for_process(FAKE_GAME_NAME).has_value());
+    CHECK(awdl::games_running({FAKE_GAME_NAME}).empty());
+}
+
 TEST(games_detects_running_game_and_records_session) {
-    const auto procs = awdl::running_process_names();
-    if (std::find(procs.begin(), procs.end(), "RobloxPlayer") != procs.end()) SKIP("real Roblox is running");
+    ::setenv("AWDLGUARD_TEST_GAME", FAKE_GAME_NAME, 1);  // inherited by the helper started below
     Fixture f;
-    REQUIRE(f.daemon.start());
+    const bool started = f.daemon.start();
+    ::unsetenv("AWDLGUARD_TEST_GAME");
+    REQUIRE(started);
     const pid_t game = spawn(FAKE_GAME_PATH, "30");
     REQUIRE(game > 0);
     const auto running = wait_for(f.daemon, "GAMES", [](const std::string& r) {
-        return section(r, "active").find("\"Roblox\"") != std::string::npos;
+        return section(r, "active").find("\"Test Game\"") != std::string::npos;
     }, 6000);
-    CHECK(section(running, "active").find("\"name\":\"Roblox\"") != std::string::npos);
-    CHECK(section(f.daemon.send("STATUS"), "games").find("\"Roblox\"") != std::string::npos);
+    CHECK(section(running, "active").find("\"name\":\"Test Game\"") != std::string::npos);
+    CHECK(section(f.daemon.send("STATUS"), "games").find("\"Test Game\"") != std::string::npos);
 
     ::kill(game, SIGKILL);
     ::waitpid(game, nullptr, 0);
     const auto ended = wait_for(f.daemon, "GAMES", [](const std::string& r) {
-        return section(r, "sessions").find("\"Roblox\"") != std::string::npos;
+        return section(r, "sessions").find("\"Test Game\"") != std::string::npos;
     }, 6000);
-    CHECK(section(ended, "active").find("\"Roblox\"") == std::string::npos);
+    CHECK(section(ended, "active").find("\"Test Game\"") == std::string::npos);
     const auto sessions = section(ended, "sessions");
-    CHECK(sessions.find("\"name\":\"Roblox\"") != std::string::npos);
+    CHECK(sessions.find("\"name\":\"Test Game\"") != std::string::npos);
     CHECK(num(field(sessions, "start")) > 0);
     CHECK(num(field(sessions, "end")) >= num(field(sessions, "start")));
 }
