@@ -1,0 +1,21 @@
+#!/bin/bash
+# Installer runs this as root after it copies AWDLGuard.app: installs (or updates)
+# the helper from the app, then opens the app for whoever is at the screen.
+#   postinstall <package> <install location> <target volume>
+#
+# Tests only: AWDLGUARD_TEST_PREFIX=<dir> installs the helper under <dir> and
+# doesn't open the app.
+set -euo pipefail
+
+TARGET="${3:-/}"
+APP="${TARGET%/}/Applications/AWDLGuard.app"
+/bin/bash "$APP/Contents/Resources/helper/install-helper.sh" "$APP"
+
+if [[ -n "${AWDLGUARD_TEST_PREFIX:-}" ]]; then
+  exit 0
+fi
+user="$(stat -f %Su /dev/console 2>/dev/null || true)"
+if [[ -n "$user" && "$user" != root && "$user" != loginwindow ]]; then
+  launchctl asuser "$(id -u "$user")" sudo -u "$user" open "$APP" || true
+fi
+exit 0

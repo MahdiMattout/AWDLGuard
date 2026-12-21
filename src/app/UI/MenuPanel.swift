@@ -4,7 +4,7 @@ import SwiftUI
 struct PanelActions {
     var openDashboard: () -> Void
     var installHelper: () -> Void
-    var uninstallHelper: () -> Void
+    var uninstall: () -> Void
 }
 
 // The popover under the menu bar item.
@@ -75,7 +75,7 @@ struct MenuPanel: View {
                     Button("Open Dashboard", action: actions.openDashboard)
                     Divider()
                     Button("Reinstall Helper…", action: actions.installHelper)
-                    Button("Uninstall Helper…", action: actions.uninstallHelper)
+                    Button("Uninstall AWDLGuard…", action: actions.uninstall)
                     Divider()
                     Text("AWDLGuard \(AppModel.appVersion)")
                     Button("Quit AWDLGuard") { NSApp.terminate(nil) }.keyboardShortcut("q")

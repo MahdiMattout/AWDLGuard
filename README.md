@@ -13,24 +13,24 @@ Works on macOS 13 Ventura or later, on Apple silicon and Intel Macs.
 
 ## Download
 
-Get `AWDLGuard-<version>.dmg` from the
+Get `AWDLGuard-<version>.pkg`, the installer, from the
 [latest release](https://github.com/MahdiMattout/AWDLGuard/releases/latest).
 
 ## Install
 
-1. Open the DMG and drag **AWDLGuard** into **Applications**.
-2. Open AWDLGuard from Applications. The first time, macOS says it can't check the app
-   for malware: click **Done**.
-3. Open **System Settings → Privacy & Security**, scroll down to the message about
-   AWDLGuard and click **Open Anyway**, then confirm with your password. You only do this once.
-4. AWDLGuard asks to install its helper: click **Install Helper** and enter your password.
-   The helper is the small background service that keeps AWDL off; it starts at every boot.
+1. Open the package you downloaded. The first time, macOS says it can't check it for
+   malware: click **Done**.
+2. Open **System Settings → Privacy & Security**, scroll down to the message about the
+   package and click **Open Anyway**, then confirm with your password. You only do this once.
+3. The installer opens: click **Continue**, then **Install**, and enter your password.
+   It installs AWDLGuard and its background helper, which keeps AWDL off and starts at
+   every boot, then opens AWDLGuard.
 
 AWDLGuard then lives in the menu bar. Tick **Open at login** in its panel to have it
 there after a restart too.
 
-**Why the warning in step 2?** macOS only opens apps without asking if their developer
-pays for Apple's Developer Program and sends each build to Apple for checking.
+**Why the warning in step 1?** macOS only opens downloads without asking if their
+developer pays for Apple's Developer Program and sends each build to Apple for checking.
 AWDLGuard doesn't go through that, so you approve it yourself once.
 
 ## Using it
@@ -68,14 +68,13 @@ Switch it back on before you play.
 
 ## Update
 
-Quit AWDLGuard (menu bar icon → **⋯** → **Quit AWDLGuard**), download the new DMG,
-replace the app in Applications and open it. It asks to update its helper: click
-**Update Helper**.
+Download the new package and open it the same way. It replaces AWDLGuard and its
+helper in one go; your settings and history stay.
 
 ## Uninstall
 
-Menu bar icon → **⋯** → **Uninstall Helper…**. This removes the helper and its
-settings and turns AWDL back on. Then drag AWDLGuard from Applications to the Trash.
+Menu bar icon → **⋯** → **Uninstall AWDLGuard…**, then enter your password. This
+removes AWDLGuard, its helper, its settings and history, and turns AWDL back on.
 
 ## Building it yourself
 

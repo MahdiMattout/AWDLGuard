@@ -125,7 +125,7 @@ set(HELPER_STAMP ${CMAKE_BINARY_DIR}/app_bundle.stamp)
 set(HELPER_FILES
   ${CMAKE_SOURCE_DIR}/launchd/local.awdlguard.daemon.plist
   ${CMAKE_SOURCE_DIR}/scripts/helper/install-helper.sh
-  ${CMAKE_SOURCE_DIR}/scripts/helper/uninstall-helper.sh
+  ${CMAKE_SOURCE_DIR}/scripts/helper/uninstall-awdlguard.sh
 )
 add_custom_command(OUTPUT ${HELPER_STAMP}
   COMMAND ${CMAKE_COMMAND} -E rm -rf ${APP_BUNDLE}
@@ -136,7 +136,7 @@ add_custom_command(OUTPUT ${HELPER_STAMP}
   COMMAND install -m 755 $<TARGET_FILE:awdlguardd> ${HELPER_DIR}/awdlguardd
   COMMAND install -m 644 ${CMAKE_SOURCE_DIR}/launchd/local.awdlguard.daemon.plist ${HELPER_DIR}/
   COMMAND install -m 755 ${CMAKE_SOURCE_DIR}/scripts/helper/install-helper.sh
-          ${CMAKE_SOURCE_DIR}/scripts/helper/uninstall-helper.sh ${HELPER_DIR}/
+          ${CMAKE_SOURCE_DIR}/scripts/helper/uninstall-awdlguard.sh ${HELPER_DIR}/
   COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/sign-app.sh ${APP_BUNDLE} ${SIGN_IDENTITY}
   COMMAND ${CMAKE_COMMAND} -E touch ${HELPER_STAMP}
   DEPENDS AWDLGuard ${APP_BINARY} ${CMAKE_BINARY_DIR}/Info.plist ${APP_ICON} awdlguardd ${HELPER_FILES}
@@ -145,12 +145,12 @@ add_custom_command(OUTPUT ${HELPER_STAMP}
   VERBATIM)
 add_custom_target(app_bundle ALL DEPENDS ${HELPER_STAMP})
 
-# Drag-to-Applications disk image: cmake --build build --target dmg
-set(DMG_PATH ${CMAKE_BINARY_DIR}/AWDLGuard-${PROJECT_VERSION}.dmg)
-add_custom_target(dmg
-  COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh ${APP_BUNDLE} ${DMG_PATH}
+# Installer package (app and helper in one step): cmake --build build --target pkg
+set(PKG_PATH ${CMAKE_BINARY_DIR}/AWDLGuard-${PROJECT_VERSION}.pkg)
+add_custom_target(pkg
+  COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/make-pkg.sh ${APP_BUNDLE} ${PKG_PATH}
   DEPENDS app_bundle
-  COMMENT "Building ${DMG_PATH}"
+  COMMENT "Building ${PKG_PATH}"
   VERBATIM)
 
 # Tests (ctest --test-dir build --output-on-failure).
@@ -192,9 +192,9 @@ if(AWDLGUARD_BUILD_TESTS)
   add_test(NAME signing COMMAND bash ${CMAKE_SOURCE_DIR}/tests/signing_test.sh ${CMAKE_SOURCE_DIR} ${APP_BUNDLE})
   set_tests_properties(signing PROPERTIES TIMEOUT 120)
 
-  add_test(NAME dmg
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/dmg_test.sh ${CMAKE_SOURCE_DIR}/scripts/make-dmg.sh ${APP_BUNDLE})
-  set_tests_properties(dmg PROPERTIES TIMEOUT 180)
+  add_test(NAME pkg
+    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/pkg_test.sh ${CMAKE_SOURCE_DIR}/scripts/make-pkg.sh ${APP_BUNDLE})
+  set_tests_properties(pkg PROPERTIES TIMEOUT 180)
 
   # The app's logic: what each screen shows, pinned by tests/swift/fixtures/golden.json.
   set(APP_TESTS ${CMAKE_BINARY_DIR}/swift/app_tests)  # not build/app_tests: make would confuse it with the target

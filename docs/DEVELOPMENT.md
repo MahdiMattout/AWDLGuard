@@ -37,16 +37,27 @@ Dashboard details:
 - Per-app network usage comes from `nettop`, which cuts process names at 15 characters;
   the app looks up the full name by pid.
 
-### Helper install
+### Install and uninstall
+
+AWDLGuard ships as one installer package, `AWDLGuard-<version>.pkg`
+(`scripts/make-pkg.sh`). Installer copies the app to `/Applications` (the package is
+not relocatable, so it never updates another copy of the app instead), then the
+package's `postinstall` (`scripts/pkg/`) installs the helper from the app and opens the
+app. Its `preinstall` quits a running copy first. The same package installs and
+updates.
 
 The app carries its own copy of the daemon, its launchd plist and the install and
-uninstall scripts in `Contents/Resources/helper`. **Install Helper** runs
-`install-helper.sh` through the macOS administrator prompt; it copies the daemon to
-`/usr/local/libexec/awdlguardd` and the plist to
+uninstall scripts in `Contents/Resources/helper`. `install-helper.sh` copies the daemon
+to `/usr/local/libexec/awdlguardd` and the plist to
 `/Library/LaunchDaemons/local.awdlguard.daemon.plist`, clears the download quarantine
-flag on both, and starts the job. When the running daemon's version differs from the
-app's, the app offers **Update Helper**. **⋯ → Uninstall Helper…** runs
-`uninstall-helper.sh`, which removes the daemon and its settings and turns AWDL back on.
+flag on both, and starts the job. Besides `postinstall`, the app runs it through the
+macOS administrator prompt when the helper is missing, stopped or a different version
+(**Install**, **Restart** or **Update Helper**, and **⋯ → Reinstall Helper…**).
+
+**⋯ → Uninstall AWDLGuard…** removes the app's Open at login entry, then runs
+`uninstall-awdlguard.sh` through the administrator prompt: it removes the helper, its
+settings and history, the log, the installer's receipt and the app, turns AWDL back on,
+and the app quits. It refuses to delete a folder that isn't an AWDLGuard app.
 
 ## Build
 
@@ -59,7 +70,7 @@ two with `lipo` and assembles `AWDLGuard.app` itself.
 cmake -S . -B build && cmake --build build --parallel
 ```
 
-Disk image: `cmake --build build --target dmg` writes `build/AWDLGuard-<version>.dmg`.
+Installer package: `cmake --build build --target pkg` writes `build/AWDLGuard-<version>.pkg`.
 
 ### Signing for your own Mac (free)
 
@@ -82,7 +93,8 @@ versions as the same app. A copy you build here isn't marked as downloaded, so i
 without the Open Anyway step. Only Apple's paid Developer ID with notarization makes the
 app open cleanly on other Macs.
 
-Install straight from a local build (same bundled scripts, no DMG):
+Install from a local build: this builds the installer package and installs it, the same
+way a download does. Uninstall runs the same uninstaller as the app's menu.
 
 ```bash
 sudo ./scripts/install.sh
@@ -138,12 +150,15 @@ ctest --test-dir build --output-on-failure
   (`registerRegressionTests`; daemon and core ones sit next to the related tests).
 - `helper_scripts` (`tests/helper_scripts_test.sh`): checks the helper bundled in the app
   and runs its install and uninstall scripts against a temporary prefix, including an
-  install from a quarantined (downloaded) copy of the app.
+  install from a quarantined (downloaded) copy of the app, and an uninstall that removes
+  the app but refuses a folder that isn't AWDLGuard.
 - `app_icon` (`tests/app_icon_test.sh`): the bundle names its icon and carries it in
   every size, with transparent corners.
 - `signing` (`tests/signing_test.sh`): ad-hoc signing, a missing certificate stopping the
   build, and creating the local signing certificate in a throwaway keychain.
-- `dmg` (`tests/dmg_test.sh`): builds the DMG, mounts it and checks its contents.
+- `pkg` (`tests/pkg_test.sh`): builds the installer package and checks it: native on both
+  Mac types, macOS 13+, startup disk only, not relocatable, the app in its payload, and
+  its postinstall installing the helper (against a temporary prefix).
 - `release` (`tests/release_test.sh`): the release tag check and release notes.
 - `architectures` (`tests/archs_test.sh`): every shipped binary is universal and the
   daemon starts as either architecture.
@@ -158,8 +173,8 @@ To work through bugs one issue and one PR at a time, use the `improve-loop` skil
 ## CI and releases
 
 `.github/workflows/ci.yml` runs on every pull request and push to `main`: it builds,
-checks the binaries are universal, runs the tests and uploads the DMG as a workflow
-artifact.
+checks the binaries are universal, runs the tests and uploads the installer package as a
+workflow artifact.
 
 `.github/workflows/release.yml` publishes a release. To cut one:
 
@@ -176,10 +191,11 @@ artifact.
    ```
 
 The workflow checks the tag matches the version (`scripts/release-version.sh`), builds,
-runs the full suite, builds the DMG and creates the GitHub release with the DMG attached
-and install notes (`scripts/release-notes.sh`). A tag like `v0.3.0-rc.1` publishes a
+runs the full suite, builds the installer package and creates the GitHub release with the
+package attached and install notes (`scripts/release-notes.sh`). A tag like `v0.3.0-rc.1` publishes a
 pre-release instead.
 
-The app is ad-hoc signed and not notarized, so a downloaded copy needs **Open Anyway**
-once (see the README). Signing with a Developer ID and notarizing would remove that step;
+The app is ad-hoc signed, the package isn't signed, and neither is notarized, so a
+downloaded package needs **Open Anyway** once (see the README). What Installer puts on
+the Mac isn't marked as downloaded, so the app then opens without asking. Signing with a Developer ID and notarizing would remove that step;
 it needs an Apple Developer Program membership.

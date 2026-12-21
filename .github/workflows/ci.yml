@@ -53,13 +53,13 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -V
 
-      - name: Build disk image
-        run: cmake --build build --target dmg
+      - name: Build installer package
+        run: cmake --build build --target pkg
 
-      - name: Upload disk image
+      - name: Upload installer package
         uses: actions/upload-artifact@v7
         with:
           name: AWDLGuard-${{ github.sha }}
-          path: build/AWDLGuard-*.dmg
+          path: build/AWDLGuard-*.pkg
           if-no-files-found: error
           retention-days: 14

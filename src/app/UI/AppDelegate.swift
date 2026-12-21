@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = MenuPanel(actions: PanelActions(
             openDashboard: { [weak self] in self?.showDashboard(nil) },
             installHelper: { [weak self] in self?.installHelper() },
-            uninstallHelper: { [weak self] in self?.confirmUninstallHelper() }))
+            uninstall: { [weak self] in self?.confirmUninstall() }))
         let host = NSHostingController(rootView: panel.environmentObject(model))
         host.sizingOptions = .preferredContentSize
         popover = NSPopover()
@@ -127,21 +127,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.poll()
     }
 
-    private func confirmUninstallHelper() {
+    // One step: the helper, its settings and history, and the app itself.
+    private func confirmUninstall() {
         let alert = NSAlert()
-        alert.messageText = "Uninstall the AWDLGuard helper?"
-        alert.informativeText = "The background helper and its settings are removed and AWDL is turned back on. "
-            + "The app stays; drag it to the Trash to remove it completely."
+        alert.messageText = "Uninstall AWDLGuard?"
+        alert.informativeText = "AWDLGuard, its background helper, its settings and its history are removed, "
+            + "and AWDL is turned back on."
         alert.addButton(withTitle: "Uninstall")
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
         if present(alert) != .alertFirstButtonReturn { return }
 
+        // Open at login belongs to the user, not root: remove it here, and put it back if
+        // the uninstall doesn't happen.
+        let openAtLogin = model.loginItemEnabled
+        if openAtLogin { model.setLoginItem(false) }
         helperBusy = true
+        popover.performClose(nil)
         let outcome = HelperInstaller.uninstall()
         helperBusy = false
-        if case .failed(let message) = outcome { showFailure("Couldn't uninstall the helper", message) }
-        model.poll()
+        switch outcome {
+        case .done:
+            NSApp.terminate(nil)
+        case .cancelled:
+            if openAtLogin { model.setLoginItem(true) }
+        case .failed(let message):
+            if openAtLogin { model.setLoginItem(true) }
+            showFailure("Couldn't uninstall AWDLGuard", message)
+            model.poll()
+        }
     }
 
     private func showFailure(_ title: String, _ message: String) {
