@@ -1,0 +1,5 @@
+#!/bin/bash
+# Installer runs this as root before it copies AWDLGuard.app: quit a running copy,
+# so the new one replaces it cleanly. postinstall updates the helper.
+pkill -x AWDLGuard 2>/dev/null || true
+exit 0

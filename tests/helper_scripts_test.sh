@@ -17,7 +17,7 @@ check "bundle has daemon binary"        test -x "$HELPER/awdlguardd"
 check "bundled daemon is universal"     bash -c "[ \"\$(lipo -archs '$HELPER/awdlguardd' 2>/dev/null)\" = 'x86_64 arm64' ]"
 check "bundle has launchd plist"        plutil -lint -s "$HELPER/$LABEL.plist"
 check "bundle has install script"       test -x "$HELPER/install-helper.sh"
-check "bundle has uninstall script"     test -x "$HELPER/uninstall-helper.sh"
+check "bundle has uninstall script"     test -x "$HELPER/uninstall-awdlguard.sh"
 # Issue #40: launchd won't bootstrap a disabled job, so the script must enable it
 # first (the launchctl calls need root, so check their order in the script).
 check "install enables the job before loading it" bash -c "awk '/^launchctl enable/ {e=NR} /^launchctl bootstrap/ {b=NR} END {exit !(e && b && e < b)}' '$HELPER/install-helper.sh'"
@@ -56,13 +56,25 @@ check "installed daemon is not quarantined" \
 AWDLGUARD_TEST_PREFIX="$PREFIX" "$HELPER/install-helper.sh" /tmp >/dev/null 2>&1
 check "install rejects non-bundle path" test $? -ne 0
 
-# --- uninstall ----------------------------------------------------------------
+# --- uninstall: one step removes the helper, its settings and the app ----------
+# It refuses to delete anything that isn't an AWDLGuard app, and changes nothing then.
+NOTAPP="$PREFIX/elsewhere/Other.app"
+mkdir -p "$NOTAPP/Contents" && echo '<plist><dict/></plist>' > "$NOTAPP/Contents/Info.plist"
+AWDLGUARD_TEST_PREFIX="$PREFIX" "$HELPER/uninstall-awdlguard.sh" "$NOTAPP" >/dev/null 2>&1
+check "uninstall refuses a non-AWDLGuard app" test $? -ne 0
+check "  and leaves that folder"        test -d "$NOTAPP"
+check "  and leaves the helper"         test -x "$PREFIX/usr/local/libexec/awdlguardd"
+
+ditto "$APP" "$PREFIX/Applications/AWDLGuard.app"
 mkdir -p "$PREFIX/Library/Application Support/AWDLGuard" && echo "guard=1" > "$PREFIX/Library/Application Support/AWDLGuard/config"
-AWDLGUARD_TEST_PREFIX="$PREFIX" "$HELPER/uninstall-helper.sh" >/dev/null 2>&1
+AWDLGUARD_TEST_PREFIX="$PREFIX" "$HELPER/uninstall-awdlguard.sh" "$PREFIX/Applications/AWDLGuard.app" >/dev/null 2>&1
 check "uninstall script succeeds"       test $? -eq 0
 check "daemon removed"                  test ! -e "$PREFIX/usr/local/libexec/awdlguardd"
 check "plist removed"                   test ! -e "$PREFIX/Library/LaunchDaemons/$LABEL.plist"
 check "settings removed"                test ! -e "$PREFIX/Library/Application Support/AWDLGuard"
+check "app removed"                     test ! -e "$PREFIX/Applications/AWDLGuard.app"
+AWDLGUARD_TEST_PREFIX="$PREFIX" "$HELPER/uninstall-awdlguard.sh" "$PREFIX/Applications/AWDLGuard.app" >/dev/null 2>&1
+check "uninstalling twice succeeds"     test $? -eq 0
 
 # --- without the test prefix the scripts refuse to run unprivileged ------------
 if [ "$(id -u)" -ne 0 ]; then

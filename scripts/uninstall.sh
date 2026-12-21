@@ -1,23 +1,21 @@
 #!/bin/bash
-# Removes the helper (daemon, launchd job, settings) and the app, and brings
-# awdl0 back up. The app's "Uninstall Helper…" menu does the same minus
-# deleting the app.
+# Uninstalls AWDLGuard in one step, like its "Uninstall AWDLGuard…" menu: the
+# helper, its settings and history, the app, and the installer's receipt; brings
+# awdl0 back up. Uses the uninstaller in the installed app, or this repo's copy
+# if the app is already gone.
+#   sudo ./scripts/uninstall.sh
 set -euo pipefail
 
 APP="/Applications/AWDLGuard.app"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+UNINSTALL="$APP/Contents/Resources/helper/uninstall-awdlguard.sh"
 
 if [[ $EUID -ne 0 ]]; then
   echo "Run with sudo: sudo $0" >&2
   exit 1
 fi
+[[ -f "$UNINSTALL" ]] || UNINSTALL="$ROOT/scripts/helper/uninstall-awdlguard.sh"
 
 pkill -x AWDLGuard 2>/dev/null || true
-if [[ -x "$APP/Contents/Resources/helper/uninstall-helper.sh" ]]; then
-  "$APP/Contents/Resources/helper/uninstall-helper.sh"
-else
-  "$ROOT/scripts/helper/uninstall-helper.sh"
-fi
-rm -rf "$APP"
-
-echo "Uninstalled. awdl0: $(ifconfig awdl0 | head -1)"
+/bin/bash "$UNINSTALL" "$APP"
+echo "awdl0: $(ifconfig awdl0 | head -1)"

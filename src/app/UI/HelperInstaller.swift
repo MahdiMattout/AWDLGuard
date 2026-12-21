@@ -1,7 +1,8 @@
 import AppKit
 
-// Installs, updates and removes the root daemon that ships inside the app
-// bundle (Contents/Resources/helper), using the macOS admin password prompt.
+// Installs and updates the root daemon that ships inside the app bundle
+// (Contents/Resources/helper), and uninstalls AWDLGuard (helper, settings and
+// app), using the macOS admin password prompt.
 enum HelperInstaller {
     enum Outcome {
         case done
@@ -26,7 +27,7 @@ enum HelperInstaller {
     }
 
     static func uninstall() -> Outcome {
-        run(script: "uninstall-helper.sh",
-            prompt: "AWDLGuard wants to remove its background helper and turn AWDL back on.")
+        run(script: "uninstall-awdlguard.sh",
+            prompt: "AWDLGuard wants to uninstall itself and its background helper, and turn AWDL back on.")
     }
 }

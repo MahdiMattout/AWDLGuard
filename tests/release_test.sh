@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the release scripts: the tag must match the version in CMakeLists.txt,
-# and the notes carry the install steps and the DMG's checksum.
+# and the notes carry the install steps and the installer package's checksum.
 #   release_test.sh <source dir> <version>
 set -uo pipefail
 
@@ -19,16 +19,17 @@ check "tag without v is refused"           bash -c "! bash '$SRC/scripts/release
 
 WORK="$(mktemp -d /tmp/awdlg-release.XXXXXX)"
 trap 'rm -rf "$WORK"' EXIT
-DMG="$WORK/AWDLGuard-$VERSION.dmg"
-head -c 4096 /dev/urandom > "$DMG"
-notes="$(bash "$SRC/scripts/release-notes.sh" "$VERSION" "$DMG")"; rc=$?
-sum="$(shasum -a 256 "$DMG" | awk '{print $1}')"
+PKG="$WORK/AWDLGuard-$VERSION.pkg"
+head -c 4096 /dev/urandom > "$PKG"
+notes="$(bash "$SRC/scripts/release-notes.sh" "$VERSION" "$PKG")"; rc=$?
+sum="$(shasum -a 256 "$PKG" | awk '{print $1}')"
 check "notes script succeeds"              test "$rc" -eq 0
-check "notes name the DMG"                 grep -qF "AWDLGuard-$VERSION.dmg" <<<"$notes"
+check "notes name the package"             grep -qF "AWDLGuard-$VERSION.pkg" <<<"$notes"
 check "notes explain Open Anyway"          grep -qF "Open Anyway" <<<"$notes"
-check "notes explain Install Helper"       grep -qF "Install Helper" <<<"$notes"
+check "notes explain uninstalling"         grep -qF "Uninstall AWDLGuard" <<<"$notes"
+check "notes don't mention a separate helper install" bash -c "! grep -qF 'Install Helper' <<<\"\$1\"" _ "$notes"
 check "notes carry the SHA-256"            grep -qF "$sum" <<<"$notes"
-check "notes script refuses a missing DMG" bash -c "! bash '$SRC/scripts/release-notes.sh' '$VERSION' '$WORK/missing.dmg' >/dev/null 2>&1"
+check "notes script refuses a missing package" bash -c "! bash '$SRC/scripts/release-notes.sh' '$VERSION' '$WORK/missing.pkg' >/dev/null 2>&1"
 
 echo
 echo "release: $fails failed"
