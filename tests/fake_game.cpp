@@ -1,5 +1,6 @@
-// Stand-in for a game process. Built with the output name "RobloxPlayer" so the
-// daemon's game detection sees it. Usage: RobloxPlayer [seconds]
+// Stand-in for a game process, built as "awdlguard-test-game". Only a helper started
+// with AWDLGUARD_TEST_GAME=awdlguard-test-game counts it as a game (named "Test Game").
+// Usage: awdlguard-test-game [seconds]
 #include <cstdlib>
 #include <unistd.h>
 

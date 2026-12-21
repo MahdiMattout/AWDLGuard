@@ -126,7 +126,9 @@ ctest --test-dir build --output-on-failure
   `nettop` parsing and sampling, interface control, pinger, IPC).
 - `daemon_tests` (`tests/daemon_tests.cpp`): runs the real `awdlguardd` on a temporary
   socket and config and drives it through the socket protocol, including a full A/B test
-  and a stand-in game process (`tests/fake_game.cpp`, built as `RobloxPlayer`). Tests
+  and a stand-in game process (`tests/fake_game.cpp`, built as `awdlguard-test-game`; only
+  a helper started with `AWDLGUARD_TEST_GAME` set to that name counts it, so the installed
+  helper doesn't record test runs). Tests
   that depend on `awdl0`'s state skip when it isn't in the state they need (and as root).
 - `app_tests` (`tests/swift/`): the app's logic and C bridge. Feeds the daemon replies
   in `tests/swift/fixtures/replies.json` to every screen and compares what it would show
