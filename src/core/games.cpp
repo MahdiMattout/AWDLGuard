@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <sstream>
 
 namespace awdl {
@@ -22,7 +23,14 @@ const std::vector<GameRule>& known_games() {
         {"Shadow", "streaming", {"Shadow", "ShadowPC"}},
         {"PS Remote Play", "streaming", {"RemotePlay"}},
     };
-    return rules;
+    // Tests only: a helper started with AWDLGUARD_TEST_GAME=<process name> also counts that
+    // process, as "Test Game". The installed helper never sets it, so test runs don't show up there.
+    static const std::vector<GameRule> with_test_game = [] {
+        auto all = rules;
+        if (const char* p = std::getenv("AWDLGUARD_TEST_GAME"); p && *p) all.push_back({"Test Game", "game", {p}});
+        return all;
+    }();
+    return with_test_game;
 }
 
 std::optional<std::string> game_for_process(const std::string& process_name) {
