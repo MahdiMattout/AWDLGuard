@@ -529,8 +529,8 @@ TEST(session_round_trips_through_text) {
 }
 
 TEST(process_list_includes_this_process) {
+    // Not a count: without macOS's own programs (#49) a bare CI runner lists only a few.
     const auto names = awdl::running_process_names();
-    CHECK(names.size() > 10);
     CHECK(std::find(names.begin(), names.end(), "unit_tests") != names.end());
 }
 
