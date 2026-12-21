@@ -8,8 +8,9 @@ namespace awdl {
 
 const std::vector<GameRule>& known_games() {
     // Exact process names as proc_name reports them (the executable's file name).
+    // GeForceNOWContainer isn't one: it can keep running for days after the app quits.
     static const std::vector<GameRule> rules = {
-        {"GeForce NOW", "streaming", {"GeForceNOW", "GeForceNOWContainer", "GeForceNOWStreamer"}},
+        {"GeForce NOW", "streaming", {"GeForceNOW", "GeForceNOWStreamer"}},
         {"League of Legends", "game", {"LeagueClient", "LeagueClientUx", "LeagueofLegends", "League of Legends"}},
         {"Teamfight Tactics", "game", {"TFTClient-Mac-Shipping"}},
         {"Roblox", "game", {"RobloxPlayer"}},
