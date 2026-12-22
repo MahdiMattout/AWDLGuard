@@ -110,7 +110,6 @@
           "app" : "GeForceNOWStrea",
           "down" : "2.5 MB\/s",
           "kind" : "Background",
-          "pid" : "0",
           "up" : "999 B\/s"
         },
         {
@@ -119,7 +118,6 @@
           "app" : "RobloxPlayer",
           "down" : "1.5 KB\/s",
           "kind" : "Game",
-          "pid" : "0",
           "up" : "200 B\/s"
         },
         {
@@ -128,7 +126,6 @@
           "app" : "mDNSResponder",
           "down" : "—",
           "kind" : "Background",
-          "pid" : "0",
           "up" : "12.3 KB\/s"
         }
       ]
@@ -200,7 +197,6 @@
     "active_error" : {
       "0" : {
         "avg" : "20 ms",
-        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "16 ms",
         "loss" : [
           "5.0%",
@@ -214,11 +210,10 @@
       },
       "1" : {
         "avg" : "10 ms",
-        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "2.5 ms",
         "loss" : [
           "0.3%",
-          "red"
+          "label"
         ],
         "max" : "140 ms",
         "p50" : "9.5 ms",
@@ -228,7 +223,6 @@
       },
       "2" : {
         "avg" : "—",
-        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -244,7 +238,6 @@
     "offline" : {
       "0" : {
         "avg" : "—",
-        "caption" : "Pinging an internet server once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -258,7 +251,6 @@
       },
       "1" : {
         "avg" : "—",
-        "caption" : "Pinging an internet server once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -272,7 +264,6 @@
       },
       "2" : {
         "avg" : "—",
-        "caption" : "Pinging an internet server once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -288,7 +279,6 @@
     "protected" : {
       "0" : {
         "avg" : "9.9 ms",
-        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "1.2 ms",
         "loss" : [
           "0.0%",
@@ -302,11 +292,10 @@
       },
       "1" : {
         "avg" : "10 ms",
-        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "2.5 ms",
         "loss" : [
           "0.3%",
-          "red"
+          "label"
         ],
         "max" : "140 ms",
         "p50" : "9.5 ms",
@@ -316,7 +305,6 @@
       },
       "2" : {
         "avg" : "—",
-        "caption" : "Pinging 1.1.1.1 once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -328,370 +316,6 @@
         "spikes" : "0",
         "title" : "Last 24 hours, per minute"
       }
-    }
-  },
-  "overview" : {
-    "active_error" : {
-      "avg" : "20 ms",
-      "games" : [
-        "Nothing detected right now.",
-        "secondary"
-      ],
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "headline" : [
-        "AWDL active",
-        "orange"
-      ],
-      "jitter" : "16 ms",
-      "loss" : [
-        "5%",
-        "red"
-      ],
-      "now" : "—",
-      "p95" : "121 ms",
-      "shield_tone" : "orange",
-      "subline" : "ioctl SIOCSIFFLAGS failed: Operation not permitted"
-    },
-    "active_nosummary" : {
-      "avg" : "—",
-      "games" : [
-        "Nothing detected right now.",
-        "secondary"
-      ],
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "headline" : [
-        "AWDL active",
-        "orange"
-      ],
-      "jitter" : "—",
-      "loss" : [
-        "—",
-        "label"
-      ],
-      "now" : "—",
-      "p95" : "—",
-      "shield_tone" : "orange",
-      "subline" : "AWDL is on and will be switched off at the next check."
-    },
-    "missing" : {
-      "avg" : "—",
-      "games" : [
-        "Nothing detected right now.",
-        "secondary"
-      ],
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "headline" : [
-        "Protected",
-        "label"
-      ],
-      "jitter" : "—",
-      "loss" : [
-        "100%",
-        "red"
-      ],
-      "now" : "—",
-      "p95" : "—",
-      "shield_tone" : "green",
-      "subline" : "AWDL is off. 0 re-enables blocked today, 0 since AWDLGuard started 10s ago."
-    },
-    "off" : {
-      "avg" : "25 ms",
-      "games" : [
-        "League of Legends",
-        "label"
-      ],
-      "guard_enabled" : true,
-      "guard_on" : false,
-      "headline" : [
-        "Guard off",
-        "label"
-      ],
-      "jitter" : "0.0 ms",
-      "loss" : [
-        "0%",
-        "label"
-      ],
-      "now" : "25 ms",
-      "p95" : "25 ms",
-      "shield_tone" : "secondary",
-      "subline" : "AWDL is allowed. AirDrop, Sidecar and Universal Control work normally."
-    },
-    "off_down" : {
-      "avg" : "0.5 ms",
-      "games" : [
-        "Nothing detected right now.",
-        "secondary"
-      ],
-      "guard_enabled" : true,
-      "guard_on" : false,
-      "headline" : [
-        "Guard off",
-        "label"
-      ],
-      "jitter" : "0.0 ms",
-      "loss" : [
-        "0%",
-        "label"
-      ],
-      "now" : "0.5 ms",
-      "p95" : "0.5 ms",
-      "shield_tone" : "secondary",
-      "subline" : "AWDL is allowed. AirDrop, Sidecar and Universal Control work normally."
-    },
-    "offline" : {
-      "avg" : "—",
-      "games" : [
-        "—",
-        "label"
-      ],
-      "guard_enabled" : false,
-      "guard_on" : false,
-      "headline" : [
-        "Not running",
-        "orange"
-      ],
-      "jitter" : "—",
-      "loss" : [
-        "—",
-        "label"
-      ],
-      "now" : "—",
-      "p95" : "—",
-      "shield_tone" : "orange",
-      "subline" : "AWDLGuard's background service isn't responding. Click the menu bar icon to repair it."
-    },
-    "protected" : {
-      "avg" : "9.9 ms",
-      "games" : [
-        "Nothing detected right now.",
-        "secondary"
-      ],
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "headline" : [
-        "Protected",
-        "label"
-      ],
-      "jitter" : "1.2 ms",
-      "loss" : [
-        "0%",
-        "label"
-      ],
-      "now" : "12 ms",
-      "p95" : "30 ms",
-      "shield_tone" : "green",
-      "subline" : "AWDL is off. 1 re-enable blocked today, 3 since AWDLGuard started 1h 02m ago."
-    },
-    "protected_games" : {
-      "avg" : "3.5 ms",
-      "games" : [
-        "GeForce NOW\nParsec",
-        "label"
-      ],
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "headline" : [
-        "Protected",
-        "label"
-      ],
-      "jitter" : "0.0 ms",
-      "loss" : [
-        "2%",
-        "red"
-      ],
-      "now" : "9.9 ms",
-      "p95" : "10 ms",
-      "shield_tone" : "green",
-      "subline" : "AWDL is off. 2 re-enables blocked today, 7 since AWDLGuard started 59s ago."
-    }
-  },
-  "panel" : {
-    "active_error" : {
-      "avg" : "20 ms",
-      "awdl" : [
-        "Up",
-        "orange"
-      ],
-      "blocks" : "0",
-      "error" : "ioctl SIOCSIFFLAGS failed: Operation not permitted",
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "jitter" : "16 ms",
-      "loss" : [
-        "5%",
-        "red"
-      ],
-      "max" : "200 ms",
-      "now" : "—",
-      "pill" : [
-        "AWDL ACTIVE",
-        "orange"
-      ],
-      "uptime" : "23h 59m 59s"
-    },
-    "active_nosummary" : {
-      "avg" : "—",
-      "awdl" : [
-        "Up",
-        "orange"
-      ],
-      "blocks" : "1 · last 2h ago",
-      "error" : null,
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "jitter" : "—",
-      "loss" : [
-        "—",
-        "label"
-      ],
-      "max" : "—",
-      "now" : "—",
-      "pill" : [
-        "AWDL ACTIVE",
-        "orange"
-      ],
-      "uptime" : "0h 00m 00s"
-    },
-    "missing" : {
-      "avg" : "—",
-      "awdl" : [
-        "Not present",
-        "secondary"
-      ],
-      "blocks" : "0",
-      "error" : "bad target name",
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "jitter" : "—",
-      "loss" : [
-        "100%",
-        "red"
-      ],
-      "max" : "—",
-      "now" : "—",
-      "pill" : [
-        "PROTECTED",
-        "green"
-      ],
-      "uptime" : "0h 00m 10s"
-    },
-    "off" : {
-      "avg" : "25 ms",
-      "awdl" : [
-        "Up",
-        "label"
-      ],
-      "blocks" : "0",
-      "error" : null,
-      "guard_enabled" : true,
-      "guard_on" : false,
-      "jitter" : "0.0 ms",
-      "loss" : [
-        "0%",
-        "label"
-      ],
-      "max" : "25 ms",
-      "now" : "25 ms",
-      "pill" : [
-        "OFF",
-        "secondary"
-      ],
-      "uptime" : "0h 02m 00s"
-    },
-    "off_down" : {
-      "avg" : "0.5 ms",
-      "awdl" : [
-        "Down",
-        "green"
-      ],
-      "blocks" : "0 · last 1d ago",
-      "error" : null,
-      "guard_enabled" : true,
-      "guard_on" : false,
-      "jitter" : "0.0 ms",
-      "loss" : [
-        "0%",
-        "label"
-      ],
-      "max" : "0.5 ms",
-      "now" : "0.5 ms",
-      "pill" : [
-        "OFF",
-        "secondary"
-      ],
-      "uptime" : "0h 00m 05s"
-    },
-    "offline" : {
-      "avg" : "—",
-      "awdl" : [
-        "—",
-        "label"
-      ],
-      "blocks" : "—",
-      "error" : null,
-      "guard_enabled" : false,
-      "guard_on" : false,
-      "jitter" : "—",
-      "loss" : [
-        "—",
-        "label"
-      ],
-      "max" : "—",
-      "now" : "—",
-      "pill" : [
-        "NOT RUNNING",
-        "orange"
-      ],
-      "uptime" : "—"
-    },
-    "protected" : {
-      "avg" : "9.9 ms",
-      "awdl" : [
-        "Down",
-        "green"
-      ],
-      "blocks" : "3 · last 2m ago",
-      "error" : null,
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "jitter" : "1.2 ms",
-      "loss" : [
-        "0%",
-        "label"
-      ],
-      "max" : "46 ms",
-      "now" : "12 ms",
-      "pill" : [
-        "PROTECTED",
-        "green"
-      ],
-      "uptime" : "1h 02m 05s"
-    },
-    "protected_games" : {
-      "avg" : "3.5 ms",
-      "awdl" : [
-        "Down",
-        "green"
-      ],
-      "blocks" : "7",
-      "error" : null,
-      "guard_enabled" : true,
-      "guard_on" : true,
-      "jitter" : "0.0 ms",
-      "loss" : [
-        "2%",
-        "red"
-      ],
-      "max" : "10 ms",
-      "now" : "9.9 ms",
-      "pill" : [
-        "PROTECTED",
-        "green"
-      ],
-      "uptime" : "0h 00m 59s"
     }
   }
 }

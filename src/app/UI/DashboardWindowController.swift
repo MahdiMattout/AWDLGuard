@@ -114,20 +114,26 @@ struct DashboardView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Same notice as the popover, so the window explains missing data and disabled controls.
-            if let banner = model.helperBanner {
-                HelperBannerView(banner: banner, action: repair, isDefault: false)
-                    .padding([.horizontal, .top], 20)
-            }
-            Group {
-                switch model.selectedTab {
-                case .overview: OverviewTab()
-                case .latency: LatencyTab()
-                case .apps: AppsTab()
-                case .activity: ActivityTab()
+            // Apps can show network usage without the background service; the other tabs have nothing to show.
+            if model.status == nil, model.selectedTab != .apps, let banner = model.helperBanner {
+                ServiceDownView(banner: banner, repair: repair)
+            } else {
+                if let banner = model.helperBanner {
+                    HelperBannerView(banner: banner, action: repair, isDefault: false)
+                        .padding([.horizontal, .top], 20)
                 }
+                page
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder private var page: some View {
+        switch model.selectedTab {
+        case .overview: OverviewTab()
+        case .latency: LatencyTab()
+        case .apps: AppsTab()
+        case .activity: ActivityTab()
+        }
     }
 }

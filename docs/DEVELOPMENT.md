@@ -8,7 +8,7 @@ app, see the [README](../README.md).
 | Piece | Language | Runs as | Job |
 |---|---|---|---|
 | `awdlguardd` | C++20 | root, via launchd | Listens on a `PF_ROUTE` socket for `RTM_IFINFO` events and clears `IFF_UP` on `awdl0` (`ioctl SIOCSIFFLAGS`) the instant macOS re-enables it, with a 2 s sweep as a safety net. Pings a target once a second (ICMP) and keeps 24 hours of per-minute latency, a log of blocked re-enables, and game and streaming sessions (spotted by process name every 2 s). |
-| `AWDLGuard.app` | Swift: SwiftUI views and Swift Charts in an AppKit shell, over the C++ core | the user, in the menu bar | Polls the daemon every second over `/var/run/awdlguard.sock` and shows guard state, `awdl0` state, blocked re-enables, a 2-minute latency graph and avg / jitter / max / loss. **Open Dashboard** opens the desktop window. |
+| `AWDLGuard.app` | Swift: SwiftUI views and Swift Charts in an AppKit shell, over the C++ core | the user, in the menu bar | Polls the daemon every second over `/var/run/awdlguard.sock` and shows whether AWDL is blocked, blocked re-enables, how steady the connection is, and a 2-minute latency graph. **Open Dashboard** opens the desktop window. |
 
 When the daemon stops (or the guard is switched off) it brings `awdl0` back up, so
 AirDrop, Sidecar and Universal Control work again.
@@ -154,6 +154,7 @@ ctest --test-dir build --output-on-failure
   in `tests/swift/fixtures/replies.json` to every screen and compares what it would show
   with `tests/swift/fixtures/golden.json`, recorded from v0.3.0's screens. A change that
   is meant to alter a screen updates `golden.json` and says which values in its PR.
+  The panel and Overview are pinned in `ScreenTests.swift`, the charts in `ChartTests.swift`.
   Tests for bugs reported as GitHub issues are named `issue_<number>_…`
   (`registerRegressionTests`; daemon and core ones sit next to the related tests).
 - `helper_scripts` (`tests/helper_scripts_test.sh`): checks the helper bundled in the app

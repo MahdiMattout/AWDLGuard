@@ -26,49 +26,123 @@ struct StatusItemInfo {
     }
 }
 
-struct PanelInfo {
-    var pill = Styled("…", .secondary)
+// Whether AWDL is being blocked, for the panel and the Overview.
+struct ProtectionInfo {
+    var symbol = "exclamationmark.triangle.fill"
+    var tone = Tone.orange
+    var title = "Not protected"
+    var detail = ""
     var guardOn = false
-    var guardEnabled = false
-    var awdl = Styled("—")
-    var blocks = "—"
-    var uptime = "—"
-    var now = "—", avg = "—", jitter = "—", max = "—"
-    var loss = Styled("—")
-    var error: String?
+    var canSwitch = false
+    var problem: String?  // what the last command or the guard itself failed at
 
-    init(status st: DaemonStatus?, now clock: Double) {
-        guard let st else {
-            pill = Styled("NOT RUNNING", .orange)
+    init(status st: DaemonStatus?) {
+        guard let st else { return }
+        guardOn = st.guardOn ?? false
+        canSwitch = true
+        problem = nonEmpty(st.commandError) ?? nonEmpty(st.error)
+        if !guardOn {
+            (symbol, tone, title) = ("shield.slash", .secondary, "Blocking is off")
+            detail = "AirDrop, Sidecar and Universal Control work normally."
+        } else if st.awdl == "up" {
+            (symbol, tone, title) = ("exclamationmark.shield.fill", .orange, "AWDL is on")
+            detail = "AWDLGuard will switch it off at its next check."
+        } else {
+            (symbol, tone, title) = ("checkmark.shield.fill", .green, "Protected")
+            detail = st.awdl == "down" ? "AWDL is off, so it can't disturb your connection." : "This Mac isn't using AWDL."
+        }
+    }
+}
+
+// How steady the connection has been over the last 2 minutes, in words and numbers.
+struct ConnectionInfo {
+    static let enoughPings = 20  // fewer say nothing yet
+
+    var title = "Measuring…"
+    var tone = Tone.secondary
+    var detail = "This takes a few seconds."
+    var now: Styled
+    var average: String, slowest: String, jitter: String
+    var loss: Styled
+
+    init(status st: DaemonStatus) {
+        self.init(summary: st.summary, last: st.stats?.last, anyPing: !(st.samples ?? []).isEmpty)
+    }
+
+    init(summary s: LatencySummary?, last: Double?, anyPing: Bool = true) {
+        now = (last ?? 0) < 0 && anyPing ? Styled("Lost", .red) : Styled(Fmt.ms(last))
+        average = Fmt.ms(s?.avg)
+        slowest = Fmt.ms(s?.p95)
+        jitter = Fmt.ms(s?.jitter)
+        loss = Fmt.loss(s?.loss, decimals: 0)
+
+        guard let s, let n = s.n, n >= Self.enoughPings else { return }
+        let lost = s.lost ?? 0, spikes = s.spikes ?? 0, change = s.jitter ?? 0
+        if lost == n {
+            (title, tone, detail) = ("No connection", .red, "No ping got an answer in the last 2 minutes.")
             return
         }
-        let guardOn = st.guardOn ?? false
-        self.guardOn = guardOn
-        guardEnabled = true
-        if !guardOn { pill = Styled("OFF", .secondary) }
-        else if st.awdl == "up" { pill = Styled("AWDL ACTIVE", .orange) }
-        else { pill = Styled("PROTECTED", .green) }
-
-        switch st.awdl {
-        case "up": awdl = Styled("Up", guardOn ? .orange : .label)
-        case "down": awdl = Styled("Down", .green)
-        default: awdl = Styled("Not present", .secondary)
+        // 0: steady, 1: mostly, 2: unstable. The worse of the two decides, and explains.
+        let byCount = lost + spikes >= 5 ? 2 : lost + spikes >= 2 ? 1 : 0
+        let byJitter = change >= 20 ? 2 : change >= 10 ? 1 : 0
+        (title, tone) = [("Steady", .green), ("Mostly steady", .orange), ("Unstable", .red)][max(byCount, byJitter)]
+        if byJitter > byCount {
+            detail = String(format: "Your ping changes by about %.0f ms every second.", change)
+        } else {
+            let what = [lost > 0 ? Fmt.plural(lost, "lost ping") : nil, spikes > 0 ? Fmt.plural(spikes, "spike") : nil]
+                .compactMap { $0 }.joined(separator: " and ")
+            detail = (what.isEmpty ? "No lost pings or spikes" : what) + " in the last 2 minutes."
         }
-
-        let lastBlock = st.lastBlock ?? 0
-        let count = st.blocks ?? 0
-        blocks = lastBlock > 0 ? "\(count) · last \(Fmt.ago(clock - lastBlock))" : "\(count)"
-        uptime = Fmt.uptime(st.uptime ?? 0)
-
-        now = Fmt.ms(st.stats?.last ?? 0)
-        avg = Fmt.ms(st.stats?.avg ?? 0)
-        jitter = Fmt.ms(st.stats?.jitter ?? 0)
-        max = Fmt.ms(st.stats?.max ?? 0)
-        let l = st.stats?.loss ?? 0
-        loss = Styled(Fmt.percent(l, decimals: 0), l > 0 ? .red : .label)
-
-        error = nonEmpty(st.commandError) ?? nonEmpty(st.error)
     }
+}
+
+// How often macOS tried to turn AWDL back on.
+struct BlockedInfo {
+    var title: String
+    var detail: String
+    var short: String  // for the panel
+
+    init(status st: DaemonStatus, now: Double) {
+        let today = st.blocksToday ?? 0, total = st.blocks ?? 0
+        let last = (st.lastBlock ?? 0) > 0 ? Fmt.ago(now - (st.lastBlock ?? 0)) : nil
+        let times = today == 0 ? "Not today" : today == 1 ? "Once today" : "\(today) times today"
+        title = times + (last.map { today == 1 ? ", \($0)" : ", last \($0)" } ?? "")
+        detail = "\(total == 0 ? "None" : "\(total)") since AWDLGuard started \(Fmt.duration(st.uptime ?? 0)) ago."
+        short = "\(today)" + (last.map { " · last \($0)" } ?? "")
+    }
+}
+
+// The games and streaming apps running now.
+enum PlayingInfo {
+    struct Row: Identifiable {
+        var name: String
+        var detail: String
+        var id: String { name }
+    }
+
+    // STATUS knows first that a game started; GAMES, asked less often, has its numbers.
+    static func rows(status: DaemonStatus?, games: GamesReply?, now: Double) -> [Row] {
+        (status?.games ?? []).map { name in
+            guard let s = games?.active?.first(where: { $0.name == name }), let start = s.start else {
+                return Row(name: name, detail: "Just started")
+            }
+            let average = Fmt.ms(s.summary?.avg)
+            let time = Fmt.duration(Int64(now - start))
+            return Row(name: name, detail: average == "—" ? time : "\(time) · \(average) on average")
+        }
+    }
+}
+
+// What the numbers mean, shown when pointing at them.
+enum Explain {
+    static let now = "The latest ping, measured once a second."
+    static let average = "The average ping over this period."
+    static let median = "Half of the pings were faster than this, half slower."
+    static let slowest = "5% of the pings were slower than this (the p95)."
+    static let max = "The slowest ping over this period."
+    static let jitter = "How much the ping changes from one second to the next."
+    static let loss = "Pings that never got an answer."
+    static let spikes = "Pings more than 30 ms slower than usual. AWDL causes them at regular intervals."
 }
 
 // The notice shown while the background service (the helper) isn't in order. The
@@ -129,60 +203,6 @@ struct RunningCopy: Equatable {
     }
 }
 
-// MARK: - Overview tab
-
-struct OverviewInfo {
-    var shieldSymbol = "shield"
-    var shieldTone = Tone.secondary
-    var headline = Styled("—")
-    var subline = ""
-    var guardOn = false
-    var guardEnabled = false
-    var now = "—", avg = "—", p95 = "—", jitter = "—"
-    var loss = Styled("—")
-    var games = Styled("—")
-
-    init(status st: DaemonStatus?) {
-        guard let st else {
-            shieldSymbol = "exclamationmark.triangle.fill"
-            shieldTone = .orange
-            headline = Styled("Not running", .orange)
-            subline = "AWDLGuard's background service isn't responding. Click the menu bar icon to repair it."
-            return
-        }
-        let guardOn = st.guardOn ?? false
-        let up = st.awdl == "up"
-        let today = st.blocksToday ?? 0
-        let total = st.blocks ?? 0
-        self.guardOn = guardOn
-        guardEnabled = true
-
-        if guardOn && !up {
-            (shieldSymbol, shieldTone) = ("checkmark.shield.fill", .green)
-            headline = Styled("Protected")
-            subline = "AWDL is off. \(today) re-enable\(today == 1 ? "" : "s") blocked today, \(total) since AWDLGuard started \(Fmt.duration(st.uptime ?? 0)) ago."
-        } else if guardOn {
-            (shieldSymbol, shieldTone) = ("exclamationmark.shield.fill", .orange)
-            headline = Styled("AWDL active", .orange)
-            subline = nonEmpty(st.error) ?? "AWDL is on and will be switched off at the next check."
-        } else {
-            (shieldSymbol, shieldTone) = ("shield.slash", .secondary)
-            headline = Styled("Guard off")
-            subline = "AWDL is allowed. AirDrop, Sidecar and Universal Control work normally."
-        }
-
-        now = Fmt.ms(st.stats?.last)
-        avg = Fmt.ms(st.summary?.avg)
-        p95 = Fmt.ms(st.summary?.p95)
-        jitter = Fmt.ms(st.summary?.jitter)
-        let l = st.summary?.loss
-        loss = Styled(Fmt.percent(l, decimals: 0), (l ?? 0) > 0 ? .red : .label)
-
-        let names = st.games ?? []
-        games = names.isEmpty ? Styled("Nothing detected right now.", .secondary) : Styled(names.joined(separator: "\n"))
-    }
-}
-
 // MARK: - Latency tab
 
 enum LatencyRange: Int, CaseIterable {
@@ -190,6 +210,7 @@ enum LatencyRange: Int, CaseIterable {
 
     var label: String { ["2 minutes", "1 hour", "24 hours"][rawValue] }
     var span: Double { [120, 3600, 86400][rawValue] }
+    var timeStep: Double { [60, 900, 14400][rawValue] }  // between the chart's time labels
 }
 
 struct LatencyInfo {
@@ -217,13 +238,10 @@ struct LatencyInfo {
         p95 = Fmt.ms(summary?.p95)
         max = Fmt.ms(summary?.max)
         jitter = Fmt.ms(summary?.jitter)
-        let l = summary.map { $0.loss ?? 0 } ?? -1
-        loss = Styled(Fmt.percent(l, decimals: 1), l > 0 ? .red : .label)
+        loss = Fmt.loss(summary.map { $0.loss ?? 0 }, decimals: 1)
         spikes = summary.map { Fmt.count($0.spikes) } ?? "—"
         let target = status?.target ?? "an internet server"
-        caption = "Pinging \(target) once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms "
-            + "above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the "
-            + "p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes."
+        caption = "Your ping to \(target), measured once a second. AWDL typically shows up as spikes at regular intervals."
     }
 }
 
@@ -257,7 +275,6 @@ enum AppsInfo {
         var process: String
         var app: String
         var kind: Styled
-        var pidText: String
         var down: String
         var up: String
     }
@@ -310,7 +327,7 @@ enum AppsInfo {
             let process = info.fullName ?? r.process
             let kind = info.gameKind.map(kindTitle) ?? (info.isRegularApp ? "App" : "Background")
             return NetRow(id: i, pid: r.pid, process: process, app: info.appName ?? process,
-                          kind: Styled(kind, kind == "Background" ? .secondary : .label), pidText: String(r.pid),
+                          kind: Styled(kind, kind == "Background" ? .secondary : .label),
                           down: Fmt.rate(r.in), up: Fmt.rate(r.out))
         }
         return ("No network traffic right now.", out)

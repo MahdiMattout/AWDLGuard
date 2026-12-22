@@ -87,7 +87,6 @@ func registerFormatTests(_ t: Tests) {
         let hour = Reply.decode(HistoryReply.self, from: Data(#"{"ok": true, "last_hour": {"n": 3600, "lost": 1, "loss": 0.03}}"#.utf8))
         let loss = LatencyInfo(range: .hour, status: nil, history: hour).loss
         t.expect(loss.text, "<0.1%")
-        t.expect(loss.tone, .red)
     }
     t.add("clock_shows_time_only_today") {
         let now = Date().timeIntervalSince1970
@@ -132,17 +131,6 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
         t.expect(status("protected")?.summary?.p95, 30.2)
     }
 
-    t.add("menu_bar_panel_matches_golden") {
-        for name in statusNames {
-            let p = PanelInfo(status: status(name), now: fx.now)
-            compare(t, [
-                "pill": styled(p.pill, fx), "guard_on": p.guardOn, "guard_enabled": p.guardEnabled,
-                "awdl": styled(p.awdl, fx), "blocks": fx.clean(p.blocks), "uptime": p.uptime, "now": p.now,
-                "avg": p.avg, "jitter": p.jitter, "max": p.max, "loss": styled(p.loss, fx), "error": p.error,
-            ], fx.golden("panel", name), "panel.\(name)")
-        }
-    }
-
     t.add("helper_banner_matches_golden") {
         let states: [String: HelperState] = ["not_installed": .notInstalled, "not_running": .notRunning,
                                              "outdated": .outdated, "ready": .ready]
@@ -167,22 +155,6 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
         t.expect(item("off"), ["antenna.radiowaves.left.and.right", " 25 ms"])
     }
 
-    t.add("overview_matches_golden") {
-        for name in statusNames {
-            let o = OverviewInfo(status: status(name))
-            compare(t, [
-                "shield_tone": o.shieldTone.rawValue, "headline": styled(o.headline, fx), "subline": fx.clean(o.subline),
-                "guard_on": o.guardOn, "guard_enabled": o.guardEnabled, "now": o.now, "avg": o.avg, "p95": o.p95,
-                "jitter": o.jitter, "loss": styled(o.loss, fx), "games": styled(o.games, fx),
-            ], fx.golden("overview", name), "overview.\(name)")
-        }
-        let symbol = { (name: String) in OverviewInfo(status: status(name)).shieldSymbol }
-        t.expect(symbol("offline"), "exclamationmark.triangle.fill")
-        t.expect(symbol("protected"), "checkmark.shield.fill")
-        t.expect(symbol("active_error"), "exclamationmark.shield.fill")
-        t.expect(symbol("off"), "shield.slash")
-    }
-
     t.add("latency_matches_golden") {
         for name in ["protected", "active_error", "offline"] {
             let st = status(name)
@@ -191,7 +163,7 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
                 let l = LatencyInfo(range: LatencyRange(rawValue: mode)!, status: st, history: history)
                 compare(t, [
                     "title": l.title, "avg": l.avg, "p50": l.p50, "p95": l.p95, "max": l.max, "jitter": l.jitter,
-                    "loss": styled(l.loss, fx), "spikes": l.spikes, "caption": l.caption,
+                    "loss": styled(l.loss, fx), "spikes": l.spikes,
                 ], fx.golden("latency", name, "\(mode)"), "latency.\(name).\(mode)")
             }
         }
@@ -217,7 +189,7 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
             let input = name == "failed" ? nil : fx.decode([NetUsageRow].self, "net", name)
             let n = AppsInfo.netRows(input, lookup: lookup)
             let rows: [Any] = n.rows.map {
-                ["app": $0.app, "kind": $0.kind.text, "_color.kind": $0.kind.tone.rawValue, "pid": $0.pidText,
+                ["app": $0.app, "kind": $0.kind.text, "_color.kind": $0.kind.tone.rawValue,
                  "down": $0.down, "up": $0.up]
             }
             let want = fx.golden("apps_net", name) as? [String: Any]
@@ -256,15 +228,15 @@ func registerRegressionTests(_ t: Tests) {
         let badTarget = status(["command_error": "invalid host name"])
         var notices = Notices()
         notices.replied(to: badTarget)
-        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
-        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
+        t.expect(ProtectionInfo(status: notices.applied(to: polled)).problem, "invalid host name")
+        t.expect(ProtectionInfo(status: notices.applied(to: polled)).problem, "invalid host name")
         t.check(notices.applied(to: nil) == nil, "an offline helper has no status")
 
         notices.replied(to: polled)  // the next command succeeded
-        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, nil)
+        t.expect(ProtectionInfo(status: notices.applied(to: polled)).problem, nil)
 
         notices.replied(to: nil)  // no reply at all: nothing to keep
-        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, nil)
+        t.expect(ProtectionInfo(status: notices.applied(to: polled)).problem, nil)
 
         // Open at login errors come from the app, not the helper, and stay until the next try.
         notices.loginChanged(error: "Open at login: Operation not permitted")
