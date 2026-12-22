@@ -1,14 +1,15 @@
 #include "awdl_bridge.h"
 
-#include "config.hpp"
 #include "games.hpp"
 #include "helper.hpp"
 #include "ipc.hpp"
+#include "json.hpp"
 #include "netusage.hpp"
 
 #include <libproc.h>
 #include <sys/param.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
@@ -50,15 +51,11 @@ bool awdl_running_from_disk_image(const char *bundle_path) { return awdl::runnin
 char *awdl_net_usage_json(int seconds, int limit) {
     const auto sample = awdl::sample_net_usage(seconds);
     if (!sample) return nullptr;
-    std::string o = "[";
-    int n = 0;
-    for (const auto &u : awdl::aggregate_by_process(*sample)) {
-        if (n >= limit) break;
-        if (n++) o += ",";
-        o += "{\"process\":\"" + awdl::json_escape(u.process) + "\",\"pid\":" + std::to_string(u.pid) +
-             ",\"in\":" + std::to_string(u.bytes_in) + ",\"out\":" + std::to_string(u.bytes_out) + "}";
-    }
-    return dup(o + "]");
+    auto rows = awdl::aggregate_by_process(*sample);
+    if (rows.size() > static_cast<std::size_t>(std::max(limit, 0))) rows.resize(static_cast<std::size_t>(std::max(limit, 0)));
+    return dup(awdl::json_array(rows, [](const awdl::NetUsage &u) {
+        return awdl::JsonObject().add("process", u.process).add("pid", u.pid).add("in", u.bytes_in).add("out", u.bytes_out).str();
+    }));
 }
 
 char *awdl_game_kind_for_process(const char *process_name) {

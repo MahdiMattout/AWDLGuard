@@ -36,9 +36,13 @@ struct GameSession {
 // Turns "which games are running now" snapshots into sessions with latency stats.
 class SessionTracker {
 public:
+    struct Changes {
+        std::vector<std::string> started, ended;  // names of games
+    };
+
     explicit SessionTracker(std::size_t max_finished = 50) : max_(max_finished) {}
 
-    void update(const std::vector<std::string>& running_games, std::time_t now);
+    Changes update(const std::vector<std::string>& running_games, std::time_t now);
     void add_sample(double rtt_ms);  // to every active session
     void add_block();                // to every active session
 
@@ -54,5 +58,9 @@ private:
 
 std::string serialize_session(const GameSession& s);
 std::optional<GameSession> parse_session(const std::string& line);
+
+// Finished sessions, one line each; damaged lines are skipped.
+std::deque<GameSession> load_sessions(const std::string& path);
+bool save_sessions(const std::string& path, const std::deque<GameSession>& sessions);
 
 }  // namespace awdl

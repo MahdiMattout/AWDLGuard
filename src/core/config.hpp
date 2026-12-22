@@ -21,7 +21,8 @@ Config parse_config(std::istream& in, Config base = {});
 
 std::string serialize_config(const Config& config);
 
-// Escapes a string for a JSON string literal; other control characters are dropped.
-std::string json_escape(const std::string& s);
+// The saved settings; the defaults if there are none.
+Config load_config(const std::string& path);
+bool save_config(const std::string& path, const Config& config);
 
 }  // namespace awdl

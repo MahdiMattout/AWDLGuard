@@ -76,7 +76,7 @@ struct BlockSwitch: View {
     var info: ProtectionInfo
 
     var body: some View {
-        Toggle("Block AWDL", isOn: Binding(get: { info.guardOn }, set: { model.send($0 ? "GUARD ON" : "GUARD OFF") }))
+        Toggle("Block AWDL", isOn: Binding(get: { info.guardOn }, set: { model.setBlocking($0) }))
             .toggleStyle(.switch).labelsHidden().disabled(!info.canSwitch)
     }
 }

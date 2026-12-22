@@ -43,7 +43,7 @@ final class AppModel: ObservableObject {
     private var pollInFlight = false
     private var netInFlight = false
     private var ticks = 0
-    private var iconCache: [String: NSImage] = [:]
+    private let icons = AppIcons()
 
     var fromDiskImage: Bool { Core.runningFromDiskImage(Bundle.main.bundlePath) }
 
@@ -66,8 +66,10 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func setBlocking(_ on: Bool) { send(on ? "GUARD ON" : "GUARD OFF") }
+
     // Sends a command; its reply is a fresh status.
-    func send(_ command: String) {
+    private func send(_ command: String) {
         ipc.async {
             let st = Core.request(command).flatMap { Reply.decode(DaemonStatus.self, from: $0) }
             DispatchQueue.main.async {
@@ -133,21 +135,7 @@ final class AppModel: ObservableObject {
                                  gameKind: Core.gameKind(forProcess: full ?? process))
         }
         netEmptyText = out.emptyText
-        netRows = out.rows.map { NetDisplayRow(row: $0, icon: icon(for: apps[$0.pid], process: $0.process)) }
-    }
-
-    private func icon(for app: NSRunningApplication?, process: String) -> NSImage {
-        let key = app?.bundleURL?.path ?? process
-        if let cached = iconCache[key] { return cached }
-        let icon: NSImage
-        if let appIcon = app?.icon?.copy() as? NSImage {
-            appIcon.size = NSSize(width: 16, height: 16)
-            icon = appIcon
-        } else {
-            icon = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil) ?? NSImage()
-        }
-        iconCache[key] = icon
-        return icon
+        netRows = out.rows.map { NetDisplayRow(row: $0, icon: icons.icon(for: apps[$0.pid], process: $0.process)) }
     }
 
     // MARK: Open at login

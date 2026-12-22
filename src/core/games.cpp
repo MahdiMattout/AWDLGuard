@@ -1,8 +1,11 @@
 #include "games.hpp"
 
+#include "files.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <sstream>
 
 namespace awdl {
@@ -54,10 +57,12 @@ std::vector<std::string> games_running(const std::vector<std::string>& process_n
     return out;
 }
 
-void SessionTracker::update(const std::vector<std::string>& running_games, std::time_t now) {
+SessionTracker::Changes SessionTracker::update(const std::vector<std::string>& running_games, std::time_t now) {
+    Changes changes;
     // End sessions whose game is gone.
     for (auto it = active_.begin(); it != active_.end();) {
         if (std::find(running_games.begin(), running_games.end(), it->name) == running_games.end()) {
+            changes.ended.push_back(it->name);
             it->end = now;
             it->summary = summarize(it->samples);
             it->samples.clear();
@@ -77,8 +82,10 @@ void SessionTracker::update(const std::vector<std::string>& running_games, std::
             s.name = name;
             s.start = now;
             active_.push_back(std::move(s));
+            changes.started.push_back(name);
         }
     }
+    return changes;
 }
 
 void SessionTracker::add_sample(double rtt_ms) {
@@ -132,6 +139,20 @@ std::optional<GameSession> parse_session(const std::string& line) {
     std::getline(in, s.name);
     if (!plausible(s)) return std::nullopt;
     return s;
+}
+
+std::deque<GameSession> load_sessions(const std::string& path) {
+    std::deque<GameSession> sessions;
+    std::ifstream in(path);
+    for (std::string line; std::getline(in, line);)
+        if (auto s = parse_session(line)) sessions.push_back(std::move(*s));
+    return sessions;
+}
+
+bool save_sessions(const std::string& path, const std::deque<GameSession>& sessions) {
+    std::string text;
+    for (const auto& s : sessions) text += serialize_session(s) + "\n";
+    return replace_file(path, text);
 }
 
 }  // namespace awdl

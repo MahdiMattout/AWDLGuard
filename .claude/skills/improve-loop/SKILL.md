@@ -22,7 +22,7 @@ Look for behaviour that is wrong, confusing or fragile. Good places to look:
 
 - **The user's report.** Reproduce it first: read the code path end to end
   (SwiftUI view → `src/app/Logic` → `src/bridge` → daemon command in
-  `src/daemon/main.cpp`).
+  `src/daemon/`).
 - **Daemon replies the app doesn't expect.** Older helpers (fields missing,
   `"command_error":"unknown command"`), an offline helper, empty or huge
   histories, negative or missing numbers, clock edge cases (yesterday,
