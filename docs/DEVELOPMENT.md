@@ -58,6 +58,13 @@ or its "background service": users don't install it separately.
 Only one copy of the app runs: a second one opens the first one's dashboard and quits,
 unless it has its own `AWDLGUARD_SOCKET`.
 
+**⋯ → Check for Updates…** asks GitHub for the latest release (`Updates.swift`,
+`Updater.swift`), only when clicked. It offers a newer version only if the release has
+`AWDLGuard-<version>.pkg` at this repository's download address with a SHA-256, checks
+the download against it and opens it in Installer. macOS doesn't mark files the app
+downloads as coming from the internet, so there is no **Open Anyway** step: the package
+is trusted because it comes from this repository's releases over HTTPS.
+
 **⋯ → Uninstall AWDLGuard…** removes the app's Open at login entry, then runs
 `uninstall-awdlguard.sh` through the administrator prompt: it removes the helper, its
 settings and history, the log, the installer's receipt and the app, turns AWDL back on,

@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panel = MenuPanel(actions: PanelActions(
             openDashboard: { [weak self] in self?.showDashboard(nil) },
             repair: { [weak self] in self?.repair() },
+            checkForUpdates: { [weak self] in self?.checkForUpdates(nil) },
             uninstall: { [weak self] in self?.confirmUninstall() }))
         let host = NSHostingController(rootView: panel.environmentObject(model))
         host.sizingOptions = .preferredContentSize
@@ -111,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.title = info.title
     }
 
-    // MARK: Repair and uninstall
+    // MARK: Repair
 
     private func promptForHelperIfNeeded(_ st: DaemonStatus?) {
         if promptedThisLaunch || helperBusy { return }
@@ -149,6 +150,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if case .failed(let message) = outcome { showFailure("Couldn't repair AWDLGuard", message) }
         model.poll()
     }
+
+    // MARK: Updates
+
+    @objc private func checkForUpdates(_ sender: Any?) {
+        if model.updateActivity != nil { return }
+        model.updateActivity = "Checking for updates…"
+        Updater.check { [weak self] result in
+            guard let self else { return }
+            self.model.updateActivity = nil
+            let info = UpdateAlert.make(result, appVersion: AppModel.appVersion)
+            let alert = NSAlert()
+            alert.messageText = info.title
+            alert.informativeText = info.text
+            alert.addButton(withTitle: info.button ?? "OK")
+            if info.button != nil { alert.addButton(withTitle: "Not Now") }
+            guard self.present(alert) == .alertFirstButtonReturn, case .available(let update) = result else { return }
+            self.install(update)
+        }
+    }
+
+    // Opens the new version's package in Installer, which quits this copy and opens the new one.
+    private func install(_ update: Update) {
+        model.updateActivity = "Downloading AWDLGuard \(update.version)…"
+        Updater.download(update) { [weak self] result in
+            guard let self else { return }
+            self.model.updateActivity = nil
+            switch result {
+            case .success(let package):
+                if !NSWorkspace.shared.open(package) {
+                    self.showFailure("Couldn't open the installer", "Open it yourself: \(package.path)")
+                }
+            case .failure(let error):
+                self.showFailure("Couldn't update AWDLGuard", error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: Uninstall
 
     // One step: the helper, its settings and history, and the app itself.
     private func confirmUninstall() {
@@ -196,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let app = NSMenu(title: "AWDLGuard")
         app.addItem(withTitle: "About AWDLGuard", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(withTitle: "Hide AWDLGuard", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: "Quit AWDLGuard", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

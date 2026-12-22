@@ -70,8 +70,12 @@ Switch it back on before you play.
 
 ## Update
 
-Download the new package and open it the same way. It replaces the old
-version; your settings and history stay.
+Menu bar icon → **⋯** → **Check for Updates…**. If there is a new version, click
+**Update**: AWDLGuard downloads it and opens the installer. Click **Continue**, then
+**Install**, and enter your password. Your settings and history stay.
+
+AWDLGuard only contacts GitHub when you check for updates. Version 0.5.0 and older don't
+have this button: download and open the new package as in [Install](#install).
 
 ## Uninstall
 
