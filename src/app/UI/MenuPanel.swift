@@ -57,12 +57,12 @@ struct MenuPanel: View {
                 Button("Set", action: setTarget).controlSize(.small)
             }
 
-            if let activity = model.updateActivity {
-                Text(activity).font(.system(size: 11)).foregroundColor(.secondary)
-            }
             if let notice = model.panelNotice ?? info.error {
                 Text(notice).font(.system(size: 11)).foregroundColor(Color(nsColor: .systemOrange))
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if let activity = model.updateActivity {
+                Text(activity).font(.system(size: 11)).foregroundColor(.secondary)
             }
 
             Divider()
