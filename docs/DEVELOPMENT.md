@@ -109,6 +109,7 @@ sudo ./scripts/uninstall.sh
 ```bash
 ./build/awdlguardd --probe 1.1.1.1          # awdl0 state + 5 pings
 echo STATUS | nc -U /var/run/awdlguard.sock  # raw daemon status JSON
+echo "TARGET 8.8.8.8" | nc -U /var/run/awdlguard.sock  # ping another server (default 1.1.1.1; not in the app)
 ```
 
 Protocol (one line in, one JSON line out): `STATUS`, `GUARD ON`, `GUARD OFF`, `TARGET <host>`,

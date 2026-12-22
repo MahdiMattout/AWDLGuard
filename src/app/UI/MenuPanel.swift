@@ -12,8 +12,6 @@ struct MenuPanel: View {
     static let width: CGFloat = 340
     var actions: PanelActions
     @EnvironmentObject private var model: AppModel
-    @State private var target = ""
-    @FocusState private var editingTarget: Bool
 
     var body: some View {
         let info = PanelInfo(status: model.status, now: Date().timeIntervalSince1970)
@@ -45,15 +43,6 @@ struct MenuPanel: View {
                 stat("jitter", Styled(info.jitter))
                 stat("max 1m", Styled(info.max))
                 stat("loss", info.loss)
-            }
-
-            HStack {
-                Text("Ping").font(.system(size: 12)).foregroundColor(.secondary)
-                TextField("1.1.1.1", text: $target)
-                    .textFieldStyle(.roundedBorder).controlSize(.small).font(.system(size: 12))
-                    .focused($editingTarget)
-                    .onSubmit(setTarget)
-                Button("Set", action: setTarget).controlSize(.small)
             }
 
             if let notice = model.panelNotice ?? info.error {
@@ -90,17 +79,6 @@ struct MenuPanel: View {
         }
         .padding(14)
         .frame(width: Self.width)
-        .onAppear { if !editingTarget { target = info.target } }
-        .onChange(of: info.target) { new in
-            // Don't overwrite the field while the user is typing in it.
-            if !editingTarget { target = new }
-        }
-    }
-
-    private func setTarget() {
-        let host = target.trimmingCharacters(in: .whitespaces)
-        if !host.isEmpty { model.send("TARGET \(host)") }
-        editingTarget = false
     }
 
     private func row<Value: View>(_ name: String, @ViewBuilder value: () -> Value) -> some View {

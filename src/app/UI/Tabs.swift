@@ -124,7 +124,7 @@ struct PingSavedTab: View {
         let results = PingSavedResults(results: model.results)
         TabPage {
             Text("How much ping does blocking AWDL save?").font(.system(size: 17, weight: .semibold))
-            Text("The test pings your target with AWDL allowed for one phase, then with AWDL blocked for an equally long "
+            Text("The test pings an internet server with AWDL allowed for one phase, then with AWDL blocked for an equally long "
                  + "phase, and compares the two. Run it while your game or stream is open: AWDL's channel hopping hurts "
                  + "most when Wi-Fi is busy. AirDrop, Sidecar and Universal Control may wake AWDL during the first phase.")
                 .font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)

@@ -38,6 +38,9 @@ AWDLGuard doesn't go through that, so you approve it yourself once.
 Click the AWDLGuard icon in the menu bar to see whether AWDL is blocked, your live ping
 and the last two minutes of latency. The **Block AWDL** switch turns protection on and off.
 
+Your ping is measured to 1.1.1.1, a fast server that is always on. It shows how steady
+your connection is, which is what AWDL disturbs; your game's own ping will be different.
+
 **Open Dashboard** opens the full window (so does opening AWDLGuard again):
 
 | Tab | What it shows |
@@ -56,9 +59,8 @@ blocked for the same time, and shows the difference. Spikes and the p95 (your pi
 in the worst 5% of moments) are where it matters most. Your Block AWDL setting is
 restored when the test ends.
 
-While a test runs, the ping target can't be changed, and switching Block AWDL takes
-effect when the test ends. If your Mac sleeps during a test, the test is discarded:
-run it again.
+Switching Block AWDL during a test takes effect when the test ends. If your Mac sleeps
+during a test, the test is discarded: run it again.
 
 ### What's off while AWDL is blocked
 
