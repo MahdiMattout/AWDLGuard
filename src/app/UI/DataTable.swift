@@ -20,11 +20,9 @@ extension Tone {
         switch self {
         case .label: return .labelColor
         case .secondary: return .secondaryLabelColor
-        case .tertiary: return .tertiaryLabelColor
         case .green: return .systemGreen
         case .orange: return .systemOrange
         case .red: return .systemRed
-        case .accent: return .controlAccentColor
         }
     }
 }

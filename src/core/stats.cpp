@@ -47,7 +47,7 @@ double percentile(std::vector<double> values, double p) {
     return values[std::min(idx, values.size() - 1)];
 }
 
-LatencySummary summarize(const std::vector<double>& samples, double spike_threshold_ms) {
+LatencySummary summarize(const std::vector<double>& samples) {
     LatencySummary s;
     s.n = samples.size();
     std::vector<double> ok;
@@ -75,7 +75,7 @@ LatencySummary summarize(const std::vector<double>& samples, double spike_thresh
     if (jitter_n) s.jitter = jitter_sum / static_cast<double>(jitter_n);
     s.p50 = percentile(ok, 50);
     s.p95 = percentile(ok, 95);
-    const double threshold = spike_threshold_ms >= 0 ? spike_threshold_ms : s.p50 + kSpikeMs;
+    const double threshold = s.p50 + kSpikeMs;
     s.spikes = static_cast<std::size_t>(std::count_if(ok.begin(), ok.end(), [&](double v) { return v > threshold; }));
     return s;
 }

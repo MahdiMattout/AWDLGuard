@@ -35,14 +35,13 @@ struct LatencySummary {
     double max = -1;
     double jitter = -1;      // as in LatencyStats
     double loss = -1;        // percent
-    std::size_t spikes = 0;  // successful probes above the spike threshold
+    std::size_t spikes = 0;  // successful probes more than kSpikeMs above the median
 };
 
 // Nearest-rank percentile (p in 0..100) of the given values; -1 if empty.
 double percentile(std::vector<double> values, double p);
 
-// spike_threshold_ms < 0 means "this set's own median + kSpikeMs".
-LatencySummary summarize(const std::vector<double>& samples, double spike_threshold_ms = -1);
+LatencySummary summarize(const std::vector<double>& samples);
 
 // {"n":..,"lost":..,"avg":..,"p50":..,"p95":..,"max":..,"jitter":..,"loss":..,"spikes":..}
 std::string to_json(const LatencySummary& s);

@@ -7,7 +7,7 @@ app, see the [README](../README.md).
 
 | Piece | Language | Runs as | Job |
 |---|---|---|---|
-| `awdlguardd` | C++20 | root, via launchd | Listens on a `PF_ROUTE` socket for `RTM_IFINFO` events and clears `IFF_UP` on `awdl0` (`ioctl SIOCSIFFLAGS`) the instant macOS re-enables it, with a 2 s sweep as a safety net. Pings a target once a second (ICMP) and keeps 24 hours of per-minute latency, a log of blocked re-enables, game and streaming sessions (spotted by process name every 2 s) and A/B test results. |
+| `awdlguardd` | C++20 | root, via launchd | Listens on a `PF_ROUTE` socket for `RTM_IFINFO` events and clears `IFF_UP` on `awdl0` (`ioctl SIOCSIFFLAGS`) the instant macOS re-enables it, with a 2 s sweep as a safety net. Pings a target once a second (ICMP) and keeps 24 hours of per-minute latency, a log of blocked re-enables, and game and streaming sessions (spotted by process name every 2 s). |
 | `AWDLGuard.app` | Swift: SwiftUI views and Swift Charts in an AppKit shell, over the C++ core | the user, in the menu bar | Polls the daemon every second over `/var/run/awdlguard.sock` and shows guard state, `awdl0` state, blocked re-enables, a 2-minute latency graph and avg / jitter / max / loss. **Open Dashboard** opens the desktop window. |
 
 When the daemon stops (or the guard is switched off) it brings `awdl0` back up, so
@@ -26,14 +26,11 @@ The app's code:
   it into `AppIcon.icns` with `scripts/make-icns.sh`; replace the PNG to change the icon.
 
 Settings (guard on/off, ping target) persist in
-`/Library/Application Support/AWDLGuard/config`; the last 20 A/B results and 50 game
-sessions in `abtests` and `sessions` next to it. Log: `/var/log/awdlguard.log`.
+`/Library/Application Support/AWDLGuard/config`; the last 50 game sessions in `sessions` next to it. Log: `/var/log/awdlguard.log`.
 
 Dashboard details:
 
 - A spike is a probe more than 30 ms above the median.
-- During an A/B test the daemon lets AWDL up for the first phase even with the guard on,
-  forces it down for the second even with the guard off, then puts the setting back.
 - Per-app network usage comes from `nettop`, which cuts process names at 15 characters;
   the app looks up the full name by pid.
 
@@ -124,9 +121,8 @@ echo "TARGET 8.8.8.8" | nc -U /var/run/awdlguard.sock  # ping another server (de
 ```
 
 Protocol (one line in, one JSON line out): `STATUS`, `GUARD ON`, `GUARD OFF`, `TARGET <host>`,
-`HISTORY` (per-minute buckets plus `last_hour` / `last_day` summaries), `EVENTS`, `GAMES`,
-`ABTEST START <2-300>`, `ABTEST CANCEL`, `ABTEST RESULTS`.
-`STATUS` includes the daemon `version`, `blocks_today`, the A/B test state (`abtest`),
+`HISTORY` (per-minute buckets plus `last_hour` / `last_day` summaries), `EVENTS`, `GAMES`.
+`STATUS` includes the daemon `version`, `blocks_today`,
 running `games` and a `summary` of the reported samples; `awdlguardd --version` prints the version.
 
 Run the app against a separate daemon on its own socket and config:
@@ -146,11 +142,11 @@ ctest --test-dir build --output-on-failure
 ```
 
 - `unit_tests` (`tests/unit_tests.cpp`): the C++ core (config, stats and percentiles,
-  minute history, event log, A/B test, game detection and sessions, process list,
+  minute history, event log, game detection and sessions, process list,
   `nettop` parsing and sampling, interface control, pinger, IPC).
 - `daemon_tests` (`tests/daemon_tests.cpp`): runs the real `awdlguardd` on a temporary
-  socket and config and drives it through the socket protocol, including a full A/B test
-  and a stand-in game process (`tests/fake_game.cpp`, built as `awdlguard-test-game`; only
+  socket and config and drives it through the socket protocol, including a
+  stand-in game process (`tests/fake_game.cpp`, built as `awdlguard-test-game`; only
   a helper started with `AWDLGUARD_TEST_GAME` set to that name counts it, so the installed
   helper doesn't record test runs). Tests
   that depend on `awdl0`'s state skip when it isn't in the state they need (and as root).

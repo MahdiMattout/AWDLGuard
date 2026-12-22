@@ -6,11 +6,9 @@ extension Tone {
         switch self {
         case .label: return .primary
         case .secondary: return .secondary
-        case .tertiary: return Color(nsColor: .tertiaryLabelColor)
         case .green: return Color(nsColor: .systemGreen)
         case .orange: return Color(nsColor: .systemOrange)
         case .red: return Color(nsColor: .systemRed)
-        case .accent: return .accentColor
         }
     }
 }

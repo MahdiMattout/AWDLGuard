@@ -26,18 +26,6 @@ struct DaemonStatus: Decodable {
         var loss: Double?
     }
 
-    struct ABTest: Decodable {
-        var phase: String?
-        var remaining: Double?  // the whole test's time left
-        var seconds: Double?
-
-        // Time left in the current phase: the allowed phase ends one phase length before the test.
-        var phaseRemaining: Int64 {
-            let left = Int64(remaining ?? 0)
-            return phase == "allow" ? Swift.max(0, left - Int64(seconds ?? 0)) : left
-        }
-    }
-
     var version: String?
     var guardOn: Bool?
     var awdl: String?
@@ -48,7 +36,6 @@ struct DaemonStatus: Decodable {
     var error: String?
     var commandError: String?
     var blocksToday: UInt64?
-    var abtest: ABTest?
     var games: [String]?
     var stats: Stats?
     var samples: [Double]?
@@ -56,7 +43,7 @@ struct DaemonStatus: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case version, guardOn = "guard", awdl, blocks, lastBlock = "last_block", uptime, target, error
-        case commandError = "command_error", blocksToday = "blocks_today", abtest, games, stats, samples, summary
+        case commandError = "command_error", blocksToday = "blocks_today", games, stats, samples, summary
     }
 }
 
@@ -106,18 +93,6 @@ struct GamesReply: Decodable {
     var ok: Bool?
     var active: [GameSessionInfo]?
     var sessions: [GameSessionInfo]?
-}
-
-struct ABResult: Decodable {
-    var t: Double?
-    var seconds: Int64?
-    var allow: LatencySummary?
-    var block: LatencySummary?
-}
-
-struct ABResultsReply: Decodable {
-    var ok: Bool?
-    var results: [ABResult]?
 }
 
 // One process in a nettop sample: bytes moved during the (1 s) interval.

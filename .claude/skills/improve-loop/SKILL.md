@@ -1,6 +1,6 @@
 ---
 name: improve-loop
-description: Iteratively find and fix bugs in the AWDLGuard app (dashboard, menu bar panel, A/B test, helper) until a deadline. Load it when the user asks to keep improving the app, hunt for bugs, or work through bugs one PR at a time. Every fix inside the loop still follows change-workflow.
+description: Iteratively find and fix bugs in the AWDLGuard app (dashboard, menu bar panel, helper) until a deadline. Load it when the user asks to keep improving the app, hunt for bugs, or work through bugs one PR at a time. Every fix inside the loop still follows change-workflow.
 ---
 
 # AWDLGuard improvement loop
@@ -27,9 +27,6 @@ Look for behaviour that is wrong, confusing or fragile. Good places to look:
   `"command_error":"unknown command"`), an offline helper, empty or huge
   histories, negative or missing numbers, clock edge cases (yesterday,
   midnight, time zones).
-- **The A/B test.** Start, cancel, phase changes, progress, results refresh,
-  what each control shows in every phase, and what happens if the helper
-  restarts mid-test.
 - **The dashboard tabs.** What each tab shows offline, with no data, with a
   lot of data, and while switching tabs; timers that keep running when they
   shouldn't; text that can't fit at the minimum window size (820×600).
@@ -43,9 +40,9 @@ Look for behaviour that is wrong, confusing or fragile. Good places to look:
 
 Exercise the daemon only on a **temporary socket and config**
 (`awdlguardd --socket <tmp> --config <tmp>`, as `tests/daemon_tests.cpp`
-does). Never send commands that change state (GUARD, TARGET, ABTEST START)
+does). Never send commands that change state (GUARD, TARGET)
 to the user's helper at `/var/run/awdlguard.sock`; read-only commands
-(STATUS, HISTORY, EVENTS, GAMES, ABTEST RESULTS) are fine. Don't drive or
+(STATUS, HISTORY, EVENTS, GAMES) are fine. Don't drive or
 screenshot the user's windows unless they ask.
 
 ## 2. Log each bug as a GitHub issue

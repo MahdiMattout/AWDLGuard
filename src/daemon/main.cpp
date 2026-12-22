@@ -1,7 +1,6 @@
 // awdlguardd: root daemon that keeps awdl0 down and serves status to the
 // menu bar app over a Unix socket.
 
-#include "abtest.hpp"
 #include "awdl.hpp"
 #include "config.hpp"
 #include "events.hpp"
@@ -47,7 +46,6 @@ using steady = std::chrono::steady_clock;
 constexpr size_t kMaxSamples = 300;     // 5 minutes at 1 Hz kept in memory
 constexpr size_t kReportSamples = 120;  // sent to the dashboard graph
 constexpr size_t kStatsWindow = 60;     // stats cover the last minute
-constexpr size_t kMaxAbResults = 20;    // A/B results kept (and persisted)
 constexpr size_t kReportEvents = 200;   // blocked re-enables sent by EVENTS
 constexpr auto kGameScanEvery = 2s;
 
@@ -90,22 +88,17 @@ private:
     void save_config();
     std::string state_file(const char* name) const;
     void load_state();
-    void save_ab_results();
     void save_sessions();
-    bool want_down_locked() const;
     void enforce(const char* reason);
-    void restore_user_setting(const char* why);
     void scan_games();
     void watcher_loop();
     void ping_loop();
     std::string handle(const std::string& line);
-    std::string handle_abtest(const std::string& args);
     std::string handle_guard(bool on);
     std::string handle_target(const std::string& host);
     std::string status_json(const std::string& command_error = {});
     std::string history_json();
     std::string events_json();
-    std::string ab_results_json();
     std::string games_json();
 
     Options opt_;
@@ -120,8 +113,6 @@ private:
     std::deque<double> samples_;
     awdl::MinuteHistory history_{1440};
     awdl::EventLog events_{1000};
-    awdl::AbTest ab_;
-    std::deque<awdl::AbResult> ab_results_;
     awdl::SessionTracker sessions_{50};
 };
 
@@ -141,30 +132,17 @@ void Daemon::save_config() {
     if (!out) log("could not write config " + opt_.config);
 }
 
-// State files (A/B results, game sessions) live next to the config file.
+// State files (game sessions) live next to the config file.
 std::string Daemon::state_file(const char* name) const {
     return (std::filesystem::path(opt_.config).parent_path() / name).string();
 }
 
 void Daemon::load_state() {
-    std::ifstream ab(state_file("abtests"));
-    for (std::string line; std::getline(ab, line);)
-        if (auto r = awdl::parse_ab_result(line)) ab_results_.push_back(*r);
-    while (ab_results_.size() > kMaxAbResults) ab_results_.pop_front();
-
     std::deque<awdl::GameSession> done;
     std::ifstream gs(state_file("sessions"));
     for (std::string line; std::getline(gs, line);)
         if (auto s = awdl::parse_session(line)) done.push_back(*s);
     sessions_.restore_finished(std::move(done));
-}
-
-void Daemon::save_ab_results() {
-    std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(opt_.config).parent_path(), ec);
-    std::ofstream out(state_file("abtests"), std::ios::trunc);
-    std::lock_guard lk(m_);
-    for (const auto& r : ab_results_) out << awdl::serialize_ab_result(r) << "\n";
 }
 
 void Daemon::save_sessions() {
@@ -175,20 +153,10 @@ void Daemon::save_sessions() {
     for (const auto& s : sessions_.finished()) out << awdl::serialize_session(s) << "\n";
 }
 
-// Whether awdl0 should be down right now: an A/B test overrides the guard.
-bool Daemon::want_down_locked() const {
-    switch (ab_.phase()) {
-        case awdl::AbTest::Phase::Allow: return false;
-        case awdl::AbTest::Phase::Block: return true;
-        case awdl::AbTest::Phase::Idle: break;
-    }
-    return guard_;
-}
-
 void Daemon::enforce(const char* reason) {
     {
         std::lock_guard lk(m_);
-        if (!want_down_locked()) return;
+        if (!guard_) return;
     }
     if (awdl::is_up(awdl::kInterface) != 1) return;
 
@@ -206,21 +174,6 @@ void Daemon::enforce(const char* reason) {
         const std::string msg = "cannot bring awdl0 down: " + err;
         if (msg != last_error_) log(msg);
         last_error_ = msg;
-    }
-}
-
-// After an A/B test (or a cancelled one): back to what the user chose.
-void Daemon::restore_user_setting(const char* why) {
-    bool guard;
-    {
-        std::lock_guard lk(m_);
-        guard = guard_;
-    }
-    if (guard) {
-        enforce(why);
-    } else {
-        std::string err;
-        if (!awdl::set_up(awdl::kInterface, true, &err)) log(std::string("cannot bring awdl0 up: ") + err);
     }
 }
 
@@ -291,8 +244,6 @@ void Daemon::ping_loop() {
         }
 
         const double rtt = pinger.has_target() ? pinger.ping_once(1000) : -1.0;
-        bool now_blocking = false, test_ended = false;
-        std::optional<awdl::AbResult> result;
         {
             std::lock_guard lk(m_);
             // Drop a sample that belongs to an old target, or that the Mac slept through.
@@ -301,32 +252,8 @@ void Daemon::ping_loop() {
                 if (samples_.size() > kMaxSamples) samples_.pop_front();
                 history_.add(rtt, std::time(nullptr));
                 sessions_.add_sample(rtt);
-                ab_.add_sample(rtt);
-            }
-            const auto before = ab_.phase();
-            result = ab_.tick(steady::now(), std::time(nullptr));
-            now_blocking = before == awdl::AbTest::Phase::Allow && ab_.phase() == awdl::AbTest::Phase::Block;
-            test_ended = before != awdl::AbTest::Phase::Idle && ab_.phase() == awdl::AbTest::Phase::Idle;
-            if (result) {
-                ab_results_.push_back(*result);
-                while (ab_results_.size() > kMaxAbResults) ab_results_.pop_front();
             }
         }
-        if (now_blocking) {
-            log("A/B test: AWDL phase done, now blocking");
-            enforce("A/B test");
-        }
-        if (result) {
-            char msg[160];
-            std::snprintf(msg, sizeof msg, "A/B test done: avg %.1f -> %.1f ms, p95 %.1f -> %.1f ms, spikes %zu -> %zu",
-                          result->allow.avg, result->block.avg, result->allow.p95, result->block.p95,
-                          result->allow.spikes, result->block.spikes);
-            log(msg);
-            save_ab_results();
-        } else if (test_ended) {
-            log("A/B test discarded: a phase got no pings (the Mac may have slept)");
-        }
-        if (test_ended) restore_user_setting("A/B test finished");
         const auto next = t0 + 1s;
         while (g_running && steady::now() < next) std::this_thread::sleep_for(100ms);
     }
@@ -351,8 +278,6 @@ std::string Daemon::status_json(const std::string& command_error) {
       << ",\"error\":\"" << json_escape(last_error_) << "\""
       << ",\"command_error\":\"" << json_escape(command_error) << "\""
       << ",\"blocks_today\":" << events_.count_since(local_midnight(std::time(nullptr)))
-      << ",\"abtest\":{\"phase\":\"" << awdl::phase_name(ab_.phase()) << "\",\"remaining\":"
-      << ab_.remaining(steady::now()) << ",\"seconds\":" << ab_.seconds_per_phase() << "}"
       << ",\"games\":[";
     for (size_t i = 0; i < sessions_.active().size(); ++i)
         o << (i ? "," : "") << "\"" << json_escape(sessions_.active()[i].name) << "\"";
@@ -398,18 +323,6 @@ std::string Daemon::events_json() {
     return o + "]}";
 }
 
-std::string Daemon::ab_results_json() {
-    std::lock_guard lk(m_);
-    std::string o = "{\"ok\":true,\"results\":[";
-    for (size_t i = 0; i < ab_results_.size(); ++i) {
-        const auto& r = ab_results_[i];
-        o += i ? "," : "";
-        o += "{\"t\":" + std::to_string(r.when) + ",\"seconds\":" + std::to_string(r.seconds) +
-             ",\"allow\":" + awdl::to_json(r.allow) + ",\"block\":" + awdl::to_json(r.block) + "}";
-    }
-    return o + "]}";
-}
-
 std::string Daemon::games_json() {
     std::lock_guard lk(m_);
     auto session = [](const awdl::GameSession& s, const awdl::LatencySummary& summary) {
@@ -431,55 +344,16 @@ std::string Daemon::games_json() {
     return o + "]}";
 }
 
-std::string Daemon::handle_abtest(const std::string& args) {
-    if (args == "RESULTS") return ab_results_json();
-    if (args == "CANCEL") {
-        bool was_running;
-        {
-            std::lock_guard lk(m_);
-            was_running = ab_.phase() != awdl::AbTest::Phase::Idle;
-            ab_.cancel();
-        }
-        if (was_running) {
-            log("A/B test cancelled");
-            restore_user_setting("A/B test cancelled");
-        }
-        return status_json();
-    }
-    if (args == "START" || args.rfind("START ", 0) == 0) {
-        const std::string n = args.size() > 6 ? args.substr(6) : "";
-        char* end = nullptr;
-        const long secs = n.empty() ? 0 : std::strtol(n.c_str(), &end, 10);
-        if (n.empty() || *end != '\0' || secs < awdl::AbTest::kMinSeconds || secs > awdl::AbTest::kMaxSeconds)
-            return status_json("test length must be 2-300 seconds");
-        bool started;
-        {
-            std::lock_guard lk(m_);
-            started = ab_.start(steady::now(), static_cast<int>(secs));
-        }
-        // status_json() takes m_ itself, so only call it once the lock is released.
-        if (!started) return status_json("a test is already running");
-        log("A/B test started: " + std::to_string(secs) + " s with AWDL allowed, then " + std::to_string(secs) +
-            " s blocked");
-        std::string err;
-        if (!awdl::set_up(awdl::kInterface, true, &err)) log("A/B test: cannot bring awdl0 up: " + err);
-        return status_json();
-    }
-    return status_json("unknown command");
-}
-
 std::string Daemon::handle_guard(bool on) {
-    bool test_blocking;
     {
         std::lock_guard lk(m_);
         guard_ = on;
-        test_blocking = want_down_locked();  // only true with the guard off during an A/B test's blocked phase
     }
     save_config();
     log(on ? "guard enabled" : "guard disabled");
     if (on) {
         enforce("guard enabled");
-    } else if (!test_blocking) {  // otherwise the setting applies when the test ends
+    } else {
         std::string err;
         const bool ok = awdl::set_up(awdl::kInterface, true, &err);
         std::lock_guard lk(m_);
@@ -494,17 +368,11 @@ std::string Daemon::handle_target(const std::string& host) {
     Pinger probe;
     std::string err;
     if (!probe.set_target(host, &err)) return status_json("cannot resolve " + host + ": " + err);
-    bool testing;
     {
         std::lock_guard lk(m_);
-        // Both A/B phases must ping the same target, or the comparison means nothing.
-        testing = ab_.phase() != awdl::AbTest::Phase::Idle;
-        if (!testing) {
-            target_ = host;
-            target_dirty_ = true;
-        }
+        target_ = host;
+        target_dirty_ = true;
     }
-    if (testing) return status_json("cancel the A/B test or let it finish before changing the target");
     save_config();
     log("ping target set to " + host);
     return status_json();
@@ -519,7 +387,6 @@ std::string Daemon::handle(const std::string& line) {
     if (line == "GUARD ON") return handle_guard(true);
     if (line == "GUARD OFF") return handle_guard(false);
     if (line.rfind("TARGET ", 0) == 0) return handle_target(line.substr(7));
-    if (line.rfind("ABTEST ", 0) == 0) return handle_abtest(line.substr(7));
     return status_json("unknown command");
 }
 
