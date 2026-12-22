@@ -1,6 +1,5 @@
 // Unit tests for the C++ core. No root and no network needed (pings go to 127.0.0.1).
 
-#include "abtest.hpp"
 #include "awdl.hpp"
 #include "config.hpp"
 #include "events.hpp"
@@ -332,9 +331,7 @@ TEST(summarize_counts_spikes_above_median_plus_30ms) {
     CHECK(near(s.loss, 100.0 / 9));
 }
 
-TEST(summarize_with_explicit_threshold_and_empty_input) {
-    const auto s = awdl::summarize({10, 40, 100}, 35);
-    CHECK(s.spikes == 2);
+TEST(summarize_without_samples_is_unknown) {
     const auto e = awdl::summarize({});
     CHECK(e.n == 0);
     CHECK(e.avg == -1);
@@ -405,87 +402,6 @@ TEST(summary_json_keeps_tiny_loss) {
     s.lost = 1;
     s.loss = 100.0 / 86400.0;
     CHECK(awdl::to_json(s).find("\"loss\":0.0012,") != std::string::npos);
-}
-
-// ---- A/B test -----------------------------------------------------------------
-
-TEST(abtest_runs_allow_then_block_then_reports) {
-    using clock = std::chrono::steady_clock;
-    using std::chrono::seconds;
-    awdl::AbTest ab;
-    const auto t0 = clock::now();
-    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
-    REQUIRE(ab.start(t0, 10));
-    CHECK(!ab.start(t0, 10));  // already running
-    CHECK(ab.phase() == awdl::AbTest::Phase::Allow);
-    CHECK(ab.remaining(t0) == 20);
-
-    for (double v : {20.0, 90.0, 20.0, 20.0, -1.0}) ab.add_sample(v);  // AWDL allowed
-    CHECK(!ab.tick(t0 + seconds(9), 0).has_value());
-    CHECK(!ab.tick(t0 + seconds(10), 0).has_value());
-    CHECK(ab.phase() == awdl::AbTest::Phase::Block);
-    for (double v : {20.0, 21.0, 20.0, 19.0}) ab.add_sample(v);  // AWDL blocked
-
-    const auto r = ab.tick(t0 + seconds(20), 777);
-    REQUIRE(r.has_value());
-    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
-    CHECK(r->when == 777);
-    CHECK(r->seconds == 10);
-    CHECK(r->allow.n == 5);
-    CHECK(r->allow.lost == 1);
-    CHECK(r->block.n == 4);
-    // Spikes for both phases use the blocked phase's median (20) + 30 ms.
-    CHECK(r->allow.spikes == 1);
-    CHECK(r->block.spikes == 0);
-    CHECK(r->allow.avg > r->block.avg);
-}
-
-// Issue #29: after sleep, one late tick finds both phases over; the blocked
-// phase never ran, so there is nothing to compare and no result is saved.
-TEST(abtest_with_an_empty_phase_gives_no_result) {
-    using clock = std::chrono::steady_clock;
-    using std::chrono::seconds;
-    awdl::AbTest ab;
-    const auto t0 = clock::now();
-    REQUIRE(ab.start(t0, 10));
-    for (double v : {20.0, 21.0, 22.0}) ab.add_sample(v);  // AWDL allowed, then the Mac sleeps
-    CHECK(!ab.tick(t0 + seconds(3600), 0).has_value());
-    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
-
-    REQUIRE(ab.start(t0, 10));  // no pings at all while allowed
-    CHECK(!ab.tick(t0 + seconds(10), 0).has_value());
-    CHECK(ab.phase() == awdl::AbTest::Phase::Block);
-    ab.add_sample(20.0);
-    CHECK(!ab.tick(t0 + seconds(20), 0).has_value());
-    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
-}
-
-TEST(abtest_rejects_bad_durations_and_can_cancel) {
-    awdl::AbTest ab;
-    const auto t0 = std::chrono::steady_clock::now();
-    CHECK(!ab.start(t0, awdl::AbTest::kMinSeconds - 1));
-    CHECK(!ab.start(t0, awdl::AbTest::kMaxSeconds + 1));
-    REQUIRE(ab.start(t0, 5));
-    ab.cancel();
-    CHECK(ab.phase() == awdl::AbTest::Phase::Idle);
-    CHECK(!ab.tick(t0 + std::chrono::seconds(60), 0).has_value());
-}
-
-TEST(abtest_result_round_trips_through_text) {
-    awdl::AbResult r;
-    r.when = 1700000000;
-    r.seconds = 60;
-    r.allow = awdl::summarize({20, 80, 25, -1});
-    r.block = awdl::summarize({20, 21, 22});
-    const auto back = awdl::parse_ab_result(awdl::serialize_ab_result(r));
-    REQUIRE(back.has_value());
-    CHECK(back->when == r.when);
-    CHECK(back->seconds == 60);
-    CHECK(back->allow.n == 4);
-    CHECK(back->allow.lost == 1);
-    CHECK(near(back->allow.p95, r.allow.p95));
-    CHECK(back->block.spikes == r.block.spikes);
-    CHECK(!awdl::parse_ab_result("garbage").has_value());
 }
 
 // ---- games ----------------------------------------------------------------------

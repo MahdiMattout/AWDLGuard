@@ -341,7 +341,6 @@ TEST(status_includes_dashboard_fields) {
     REQUIRE(f.daemon.start());
     const auto st = f.daemon.send("STATUS");
     CHECK(field(st, "blocks_today") == "0");
-    CHECK(field(section(st, "abtest"), "phase") == "idle");
     CHECK(section(st, "games").rfind("[", 0) == 0);  // names of games running on this machine
 }
 
@@ -389,95 +388,15 @@ TEST(events_are_empty_when_nothing_was_blocked) {
     CHECK(section(e, "events") == "[]");
 }
 
-TEST(abtest_runs_both_phases_and_persists_result) {
+// The A/B test went away with the Ping Saved page: nothing may let AWDL up behind the guard's back.
+TEST(there_is_no_ab_test) {
     Fixture f;
     REQUIRE(f.daemon.start());
-    f.daemon.send("TARGET 127.0.0.1");
-    const auto started = f.daemon.send("ABTEST START 2");
-    CHECK(field(started, "command_error") == "");
-    CHECK(field(section(started, "abtest"), "phase") == "allow");
-    CHECK(field(section(started, "abtest"), "seconds") == "2");
-
-    const auto blocking = wait_for(f.daemon, "STATUS", [](const std::string& r) {
-        return field(section(r, "abtest"), "phase") == "block";
-    }, 5000);
-    CHECK(field(section(blocking, "abtest"), "phase") == "block");
-
-    const auto done = wait_for(f.daemon, "STATUS", [](const std::string& r) {
-        return field(section(r, "abtest"), "phase") == "idle";
-    }, 6000);
-    CHECK(field(section(done, "abtest"), "phase") == "idle");
-    CHECK(field(done, "guard") == "true");  // user's setting is back
-
-    const auto res = f.daemon.send("ABTEST RESULTS");
-    const auto results = section(res, "results");
-    REQUIRE(results.size() > 2);
-    CHECK(field(results, "seconds") == "2");
-    CHECK(num(field(section(results, "allow"), "n")) >= 1);
-    CHECK(num(field(section(results, "block"), "n")) >= 1);
-
-    CHECK(f.daemon.stop() == 0);
-    REQUIRE(f.daemon.start());
-    CHECK(section(f.daemon.send("ABTEST RESULTS"), "results") == results);
-}
-
-// Issue #14: during the test's blocked phase, switching the guard off must not
-// bring awdl0 up (that would spoil the measurement); the test decides until it
-// ends. Without root, an attempt to bring awdl0 up shows as "cannot bring awdl0 up".
-TEST(guard_off_during_abtest_block_phase_leaves_awdl_down) {
-    if (::geteuid() == 0) SKIP("running as root");
-    if (awdl::is_up(awdl::kInterface) != 0) SKIP("awdl0 is not down on this machine");
-    Fixture f;
-    REQUIRE(f.daemon.start());
-    f.daemon.send("TARGET 127.0.0.1");
-    CHECK(field(f.daemon.send("ABTEST START 3"), "command_error") == "");
-    const auto blocking = wait_for(f.daemon, "STATUS", [](const std::string& r) {
-        return field(section(r, "abtest"), "phase") == "block";
-    }, 6000);
-    REQUIRE(field(section(blocking, "abtest"), "phase") == "block");
-
-    const auto st = f.daemon.send("GUARD OFF");
-    CHECK(field(st, "guard") == "false");
-    CHECK(field(st, "error") == "");
-    CHECK(field(section(st, "abtest"), "phase") == "block");
-}
-
-// Issue #23: both phases must ping the same target, so it can't change mid-test.
-TEST(target_cannot_change_during_abtest) {
-    Fixture f;
-    REQUIRE(f.daemon.start());
-    f.daemon.send("TARGET 127.0.0.1");
-    CHECK(field(f.daemon.send("ABTEST START 30"), "command_error") == "");
-    const auto st = f.daemon.send("TARGET localhost");
-    CHECK(field(st, "command_error") == "cancel the A/B test or let it finish before changing the target");
-    CHECK(field(st, "target") == "127.0.0.1");
-    CHECK(read_file(f.dir.file("config")).find("target=127.0.0.1\n") != std::string::npos);
-
-    f.daemon.send("ABTEST CANCEL");
-    const auto after = f.daemon.send("TARGET localhost");
-    CHECK(field(after, "command_error") == "");
-    CHECK(field(after, "target") == "localhost");
-}
-
-TEST(abtest_rejects_bad_input) {
-    Fixture f;
-    REQUIRE(f.daemon.start());
-    for (const std::string& bad : {std::string("ABTEST START 0"), std::string("ABTEST START 1000"),
-                                   std::string("ABTEST START abc"), std::string("ABTEST START")}) {
-        CHECK(field(f.daemon.send(bad), "command_error") == "test length must be 2-300 seconds");
+    for (const std::string& cmd : {std::string("ABTEST START 2"), std::string("ABTEST CANCEL"), std::string("ABTEST RESULTS")}) {
+        const auto st = f.daemon.send(cmd);
+        CHECK(field(st, "command_error") == "unknown command");
+        CHECK(section(st, "abtest") == "<missing>");
     }
-    CHECK(field(f.daemon.send("ABTEST FOO"), "command_error") == "unknown command");
-}
-
-TEST(abtest_cannot_start_twice_and_can_be_cancelled) {
-    Fixture f;
-    REQUIRE(f.daemon.start());
-    CHECK(field(f.daemon.send("ABTEST START 30"), "command_error") == "");
-    CHECK(field(f.daemon.send("ABTEST START 30"), "command_error") == "a test is already running");
-    const auto st = f.daemon.send("ABTEST CANCEL");
-    CHECK(field(section(st, "abtest"), "phase") == "idle");
-    CHECK(field(st, "guard") == "true");
-    CHECK(section(f.daemon.send("ABTEST RESULTS"), "results") == "[]");
 }
 
 // The installed helper sees every process on the Mac, test runs included.

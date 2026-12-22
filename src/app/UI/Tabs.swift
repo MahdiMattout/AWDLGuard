@@ -8,7 +8,6 @@ struct OverviewTab: View {
 
     var body: some View {
         let info = OverviewInfo(status: model.status)
-        let saved = SavedSummary(results: model.results)
         TabPage {
             // Status hero.
             Card(padding: 16) {
@@ -44,26 +43,16 @@ struct OverviewTab: View {
                 }
             }
 
-            // Ping saved + games, equal height.
-            HStack(alignment: .top, spacing: 10) {
-                Card(fillHeight: true) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        SectionTitle("Ping saved", "latest A/B test, p95")
-                        Text(saved.value).font(.system(size: 26, weight: .bold)).monospacedDigit()
-                        Text(saved.detail).font(.system(size: 12)).foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button("Measure…") { model.selectedTab = .pingSaved }
-                    }
-                }
-                Card(fillHeight: true) {
+            Card {
+                HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
                         SectionTitle("Games & streaming", "running now")
                         Text(info.games).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-                        Button("Apps…") { model.selectedTab = .apps }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Apps…") { model.selectedTab = .apps }
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -110,91 +99,6 @@ struct LatencyTab: View {
             Text(info.caption).font(.system(size: 11)).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-    }
-}
-
-// MARK: - Ping Saved
-
-struct PingSavedTab: View {
-    @EnvironmentObject private var model: AppModel
-    private static let lengths = [(15, "15 seconds"), (30, "30 seconds"), (60, "1 minute"), (120, "2 minutes")]
-
-    var body: some View {
-        let controls = PingSavedControls(status: model.pingSavedStatus)
-        let results = PingSavedResults(results: model.results)
-        TabPage {
-            Text("How much ping does blocking AWDL save?").font(.system(size: 17, weight: .semibold))
-            Text("The test pings an internet server with AWDL allowed for one phase, then with AWDL blocked for an equally long "
-                 + "phase, and compares the two. Run it while your game or stream is open: AWDL's channel hopping hurts "
-                 + "most when Wi-Fi is busy. AirDrop, Sidecar and Universal Control may wake AWDL during the first phase.")
-                .font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 10) {
-                Text("Each phase:").font(.system(size: 13))
-                Picker("Each phase", selection: $model.abTestSeconds) {
-                    ForEach(Self.lengths, id: \.0) { Text($0.1).tag($0.0) }
-                }
-                .labelsHidden().fixedSize().disabled(!controls.lengthEnabled)
-                if !controls.runHidden {
-                    Button("Run Test") { model.send("ABTEST START \(model.abTestSeconds)") }
-                        .keyboardShortcut(.defaultAction).disabled(!controls.runEnabled)
-                }
-                if !controls.cancelHidden {
-                    Button("Cancel") { model.send("ABTEST CANCEL") }
-                }
-                if !controls.progressHidden {
-                    ProgressView(value: controls.progress).progressViewStyle(.linear).frame(maxWidth: .infinity)
-                }
-                Text(controls.phase).font(.system(size: 12)).monospacedDigit().foregroundColor(.secondary).lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if controls.progressHidden { Spacer(minLength: 0) }
-            }
-
-            // Comparison grid.
-            Card(padding: 16) {
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionTitle("Latest result")
-                    Text(results.headline).font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                    Grid(alignment: .trailing, horizontalSpacing: 24, verticalSpacing: 6) {
-                        GridRow {
-                            Text("").frame(width: 110, alignment: .leading)
-                            header("AWDL allowed")
-                            header("AWDL blocked")
-                            header("Saved by blocking").frame(width: 150, alignment: .trailing)
-                        }
-                        ForEach(results.metrics, id: \.title) { m in
-                            GridRow {
-                                Text(m.title).font(.system(size: 13)).frame(width: 110, alignment: .leading)
-                                Text(m.allowed).font(.system(size: 13)).monospacedDigit()
-                                Text(m.blocked).font(.system(size: 13)).monospacedDigit()
-                                Text(m.saved).font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                                    .frame(width: 150, alignment: .trailing)
-                            }
-                        }
-                    }
-                }
-            }
-
-            // History.
-            SectionTitle("Previous tests", "newest first")
-            DataTable(columns: [
-                DataColumn(title: "When", width: 180),
-                DataColumn(title: "Each phase", width: 80, trailing: true),
-                DataColumn(title: "p95 allowed", width: 90, trailing: true),
-                DataColumn(title: "p95 blocked", width: 90, trailing: true),
-                DataColumn(title: "Saved (p95)", width: 100, trailing: true),
-                DataColumn(title: "Spikes allowed → blocked", width: 170, trailing: true),
-            ], rows: results.rows.map { r in
-                DataRow(cells: [Styled(r.when), Styled(r.length), Styled(r.allowedP95), Styled(r.blockedP95), r.saved,
-                                Styled(r.spikes)])
-            })
-            .tableChrome(empty: "No tests yet.", isEmpty: results.rows.isEmpty)
-            .frame(minHeight: 90, maxHeight: .infinity)
-        }
-    }
-
-    private func header(_ title: String) -> some View {
-        Text(title).font(.system(size: 12, weight: .semibold)).foregroundColor(.secondary)
     }
 }
 

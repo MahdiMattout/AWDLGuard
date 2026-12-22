@@ -60,10 +60,6 @@ func registerFormatTests(_ t: Tests) {
         t.expect(Fmt.ms(nil), "—"); t.expect(Fmt.ms(-1), "—"); t.expect(Fmt.ms(0), "0.0 ms")
         t.expect(Fmt.ms(9.94), "9.9 ms"); t.expect(Fmt.ms(10), "10 ms"); t.expect(Fmt.ms(13.5), "14 ms")
     }
-    t.add("saved") {
-        t.expect(Fmt.saved(0.4), "no change"); t.expect(Fmt.saved(-0.49), "no change")
-        t.expect(Fmt.saved(12.6), "13 ms less"); t.expect(Fmt.saved(-3.2), "3 ms more")
-    }
     t.add("ago") {
         t.expect(Fmt.ago(-5), "0s ago"); t.expect(Fmt.ago(59.4), "59s ago"); t.expect(Fmt.ago(60), "1m ago")
         t.expect(Fmt.ago(3600), "1h ago"); t.expect(Fmt.ago(86400), "1d ago")
@@ -80,7 +76,6 @@ func registerFormatTests(_ t: Tests) {
         t.expect(Fmt.ago(59.6), "59s ago"); t.expect(Fmt.ago(90), "1m ago"); t.expect(Fmt.ago(3599), "59m ago")
         t.expect(Fmt.ago(86399), "23h ago"); t.expect(Fmt.ago(.nan), "0s ago")
         t.expect(Fmt.ms(9.96), "10 ms"); t.expect(Fmt.ms(9.949), "9.9 ms")
-        t.expect(Fmt.saved(0.5), "1 ms less"); t.expect(Fmt.saved(-0.5), "1 ms more")
         t.expect(Fmt.rate(999.6), "1.0 KB/s"); t.expect(Fmt.rate(999_960), "1.0 MB/s")
     }
     t.add("issue_34_tiny_loss_is_not_shown_as_zero") {
@@ -135,7 +130,6 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
     t.add("status_replies_decode") {
         for name in fx.names("status") { t.check(status(name) != nil, "status \(name) did not decode") }
         t.expect(status("protected")?.summary?.p95, 30.2)
-        t.expect(status("measuring_allow")?.abtest?.phase, "allow")
     }
 
     t.add("menu_bar_panel_matches_golden") {
@@ -187,12 +181,6 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
         t.expect(symbol("protected"), "checkmark.shield.fill")
         t.expect(symbol("active_error"), "exclamationmark.shield.fill")
         t.expect(symbol("off"), "shield.slash")
-        t.expect(symbol("measuring_block"), "stopwatch.fill")
-        for name in fx.names("results") {
-            let s = SavedSummary(results: fx.decode([ABResult].self, "results", name))
-            compare(t, ["value": styled(s.value, fx), "detail": fx.clean(s.detail)],
-                    fx.golden("overview_results", name), "overview_results.\(name)")
-        }
     }
 
     t.add("latency_matches_golden") {
@@ -207,29 +195,6 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
                 ], fx.golden("latency", name, "\(mode)"), "latency.\(name).\(mode)")
             }
         }
-    }
-
-    t.add("ping_saved_matches_golden") {
-        for name in statusNames {
-            let p = PingSavedControls(status: status(name))
-            compare(t, [
-                "run_hidden": p.runHidden, "run_enabled": p.runEnabled, "cancel_hidden": p.cancelHidden,
-                "length_enabled": p.lengthEnabled, "progress_hidden": p.progressHidden, "progress": p.progress,
-                "phase": p.phase,
-            ], fx.golden("pingsaved_status", name), "pingsaved_status.\(name)")
-        }
-        for name in fx.names("results") {
-            let r = PingSavedResults(results: fx.decode([ABResult].self, "results", name))
-            let cells: [Any] = r.metrics.map { [$0.allowed, $0.blocked, styled($0.saved, fx)] }
-            let rows: [Any] = r.rows.map {
-                ["when": fx.clean($0.when), "len": $0.length, "a95": $0.allowedP95, "b95": $0.blockedP95,
-                 "saved": $0.saved.text, "_color.saved": $0.saved.tone.rawValue, "spikes": $0.spikes]
-            }
-            compare(t, ["cells": cells, "headline": r.headline, "rows": rows],
-                    fx.golden("pingsaved_results", name), "pingsaved_results.\(name)")
-        }
-        t.expect(PingSavedResults(results: nil).metrics.map(\.title),
-                 ["Average", "Median", "p95", "Max", "Jitter", "Packet loss", "Spikes"])
     }
 
     t.add("apps_match_golden") {
@@ -273,7 +238,7 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
 
 // Bugs found after the move to Swift, one test (or more) per GitHub issue.
 func registerRegressionTests(_ t: Tests) {
-    // STATUS from a helper older than 0.2 (no version, no abtest), as seen in the wild.
+    // STATUS from a helper older than 0.2 (no version), as seen in the wild.
     let oldHelper: [String: Any] = [
         "ok": true, "guard": true, "awdl": "down", "blocks": 8, "last_block": 1797797876, "uptime": 25747,
         "target": "1.1.1.1", "error": "", "command_error": "",
@@ -286,27 +251,6 @@ func registerRegressionTests(_ t: Tests) {
         return (try? JSONSerialization.data(withJSONObject: json)).flatMap { Reply.decode(DaemonStatus.self, from: $0) }
     }
 
-    t.add("issue_11_run_test_needs_a_helper_with_ab_tests") {
-        let tooOld = "AWDLGuard has to finish updating before it can run A/B tests: see the notice above."
-        guard let old = status() else { return t.check(false, "old helper STATUS did not decode") }
-        let p = PingSavedControls(status: old)
-        t.expect(p.runEnabled, false)
-        t.expect(p.lengthEnabled, false)
-        t.expect(p.runHidden, false)
-        t.expect(p.cancelHidden, true)
-        t.expect(p.phase, tooOld)
-
-        // Its reply to ABTEST START: the raw "unknown command" is replaced by what to do.
-        let rejected = status(["command_error": "unknown command"])
-        t.expect(rejected?.commandError, "unknown command")
-        t.expect(PingSavedControls(status: rejected).phase, tooOld)
-
-        // A helper that has A/B tests keeps Run Test enabled.
-        let current = status(["version": "0.4.0", "abtest": ["phase": "idle", "remaining": 0, "seconds": 0]])
-        t.expect(PingSavedControls(status: current).runEnabled, true)
-        t.expect(PingSavedControls(status: current).phase, "")
-    }
-
     t.add("issue_16_errors_stay_until_the_next_try") {
         let polled = status()  // a once-a-second STATUS: no command_error
         let badTarget = status(["command_error": "invalid host name"])
@@ -314,12 +258,6 @@ func registerRegressionTests(_ t: Tests) {
         notices.replied(to: badTarget)
         t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
         t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
-        let withTests = { (error: String) in
-            status(["command_error": error, "abtest": ["phase": "allow", "remaining": 50, "seconds": 30]])
-        }
-        var abNotices = Notices()
-        abNotices.replied(to: withTests("a test is already running"))
-        t.expect(PingSavedControls(status: abNotices.applied(to: withTests(""))).phase, "a test is already running")
         t.check(notices.applied(to: nil) == nil, "an offline helper has no status")
 
         notices.replied(to: polled)  // the next command succeeded
@@ -372,32 +310,5 @@ func registerRegressionTests(_ t: Tests) {
         t.check(a.older(among: [b]) == nil, "exactly one of the two stays")
         t.check(RunningCopy(pid: 1, launched: at(5)).older(among: [RunningCopy(pid: 2, launched: at(5))]) == nil, "same time")
         t.expect(RunningCopy(pid: 30, launched: at(9)).older(among: [second, first, b]), b)
-    }
-
-    t.add("issue_37_ab_test_end_is_seen_once") {
-        var watcher = TestEndWatcher()
-        t.expect(watcher.ended(phase: "idle"), false)
-        t.expect(watcher.ended(phase: "allow"), false)
-        t.expect(watcher.ended(phase: "block"), false)
-        t.expect(watcher.ended(phase: "idle"), true)  // fetch the new result now
-        t.expect(watcher.ended(phase: "idle"), false)
-        t.expect(watcher.ended(phase: "block"), false)
-        t.expect(watcher.ended(phase: nil), false)  // the helper went away mid-test: no result to fetch
-        t.expect(watcher.ended(phase: "idle"), false)
-    }
-
-    t.add("issue_42_ping_saved_shows_only_ab_test_errors") {
-        let idle: [String: Any] = ["version": "0.4.0", "abtest": ["phase": "idle", "remaining": 0, "seconds": 0]]
-        let polled = status(idle)
-        var notices = Notices()
-        notices.replied(to: status(idle.merging(["command_error": "invalid host name"]) { $1 }), command: "TARGET bad host")
-        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "invalid host name")
-        t.expect(PingSavedControls(status: notices.applied(to: polled, onlyFrom: "ABTEST")).phase, "")
-
-        notices.replied(to: status(idle.merging(["command_error": "test length must be 2-300 seconds"]) { $1 }),
-                        command: "ABTEST START 1")
-        t.expect(PingSavedControls(status: notices.applied(to: polled, onlyFrom: "ABTEST")).phase,
-                 "test length must be 2-300 seconds")
-        t.expect(PanelInfo(status: notices.applied(to: polled), now: 0).error, "test length must be 2-300 seconds")
     }
 }

@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-// The desktop window: Overview, Latency, Ping Saved, Apps and Activity, picked
+// The desktop window: Overview, Latency, Apps and Activity, picked
 // with a segmented control centred in the toolbar.
 final class DashboardWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
     private static let tabsItem = NSToolbarItem.Identifier("tabs")
@@ -77,7 +77,7 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate, NST
         model.selectedTab = tab
     }
 
-    // View menu: Overview ⌘1 … Activity ⌘5 (tag = tab index).
+    // View menu: Overview ⌘1 … Activity ⌘4 (tag = tab index).
     @objc func selectDashboardTab(_ sender: NSMenuItem) {
         select(sender.tag)
     }
@@ -123,7 +123,6 @@ struct DashboardView: View {
                 switch model.selectedTab {
                 case .overview: OverviewTab()
                 case .latency: LatencyTab()
-                case .pingSaved: PingSavedTab()
                 case .apps: AppsTab()
                 case .activity: ActivityTab()
                 }

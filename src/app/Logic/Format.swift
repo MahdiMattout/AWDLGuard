@@ -2,7 +2,7 @@ import Foundation
 
 // Semantic colours; the UI maps them to system colours.
 enum Tone: String {
-    case label, secondary, tertiary, green, orange, red, accent
+    case label, secondary, green, orange, red
 }
 
 struct Styled: Equatable {
@@ -22,13 +22,6 @@ enum Fmt {
         // One decimal below 10 ms, unless it rounds up to "10.0" (9.96): then "10 ms" like 10 itself.
         let oneDecimal = String(format: "%.1f", v)
         return v < 10 && oneDecimal != "10.0" ? "\(oneDecimal) ms" : String(format: "%.0f ms", v)
-    }
-
-    // "38 ms less" / "4 ms more" / "no change" (positive = blocking helped).
-    static func saved(_ ms: Double) -> String {
-        let r = abs(ms).rounded()  // half away from zero: 0.5 ms is "1 ms", never "0 ms less"
-        if r == 0 { return "no change" }
-        return String(format: "%.0f ms %@", r, ms > 0 ? "less" : "more")
     }
 
     // Whole units, rounded down: 59.6 s is "59s ago", 90 s is "1m ago".

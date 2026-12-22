@@ -152,18 +152,12 @@ struct OverviewInfo {
         }
         let guardOn = st.guardOn ?? false
         let up = st.awdl == "up"
-        let phase = st.abtest?.phase ?? "idle"
         let today = st.blocksToday ?? 0
         let total = st.blocks ?? 0
         self.guardOn = guardOn
         guardEnabled = true
 
-        if phase != "idle" {
-            (shieldSymbol, shieldTone) = ("stopwatch.fill", .accent)
-            headline = Styled("Measuring")
-            let phaseLeft = st.abtest?.phaseRemaining ?? 0
-            subline = "A/B test running: AWDL is \(phase == "allow" ? "allowed" : "blocked") for this phase, \(Fmt.duration(phaseLeft)) left."
-        } else if guardOn && !up {
+        if guardOn && !up {
             (shieldSymbol, shieldTone) = ("checkmark.shield.fill", .green)
             headline = Styled("Protected")
             subline = "AWDL is off. \(today) re-enable\(today == 1 ? "" : "s") blocked today, \(total) since AWDLGuard started \(Fmt.duration(st.uptime ?? 0)) ago."
@@ -186,24 +180,6 @@ struct OverviewInfo {
 
         let names = st.games ?? []
         games = names.isEmpty ? Styled("Nothing detected right now.", .secondary) : Styled(names.joined(separator: "\n"))
-    }
-}
-
-// The Overview's "Ping saved" card: the latest A/B result's p95 difference.
-struct SavedSummary {
-    var value: Styled
-    var detail: String
-
-    init(results: [ABResult]?) {
-        guard let r = results?.last else {
-            value = Styled("—", .secondary)
-            detail = "Not measured yet. Run an A/B test while your game or stream is open."
-            return
-        }
-        let saved = (r.allow?.p95 ?? 0) - (r.block?.p95 ?? 0)
-        value = saved >= 0.5 ? Styled(String(format: "%.0f ms", saved), .green) : Styled("~0 ms", .secondary)
-        detail = "p95 \(Fmt.ms(r.allow?.p95)) → \(Fmt.ms(r.block?.p95)) · spikes \(Fmt.count(r.allow?.spikes)) → "
-            + "\(Fmt.count(r.block?.spikes)) · \(Fmt.clock(r.t ?? 0))"
     }
 }
 
@@ -248,163 +224,6 @@ struct LatencyInfo {
         caption = "Pinging \(target) once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms "
             + "above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the "
             + "p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes."
-    }
-}
-
-// MARK: - Ping Saved tab
-
-struct PingSavedControls {
-    var runHidden: Bool
-    var runEnabled: Bool
-    var cancelHidden: Bool
-    var lengthEnabled: Bool
-    var progressHidden: Bool
-    var progress: Double
-    var phase: String
-
-    // Points at the helper notice the dashboard shows above the tabs.
-    static let helperTooOld = "AWDLGuard has to finish updating before it can run A/B tests: see the notice above."
-
-    init(status: DaemonStatus?) {
-        let online = status != nil
-        // Helpers older than 0.2 can't run A/B tests; their STATUS has no "abtest".
-        let canTest = status?.abtest != nil
-        let phaseName = status?.abtest?.phase ?? "idle"
-        let running = phaseName != "idle"
-        runHidden = running
-        runEnabled = online && canTest
-        cancelHidden = !running
-        lengthEnabled = online && canTest && !running
-        progressHidden = !running
-        progress = 0
-        if running {
-            let total = 2.0 * (status?.abtest?.seconds ?? 0)
-            let left = status?.abtest?.remaining ?? 0
-            progress = total > 0 ? (total - left) / total : 0
-            // Same time left as Overview: this phase's. The progress bar covers the whole test.
-            phase = "\(phaseName == "allow" ? "Phase 1 of 2: AWDL allowed" : "Phase 2 of 2: AWDL blocked") · "
-                + "\(Fmt.duration(status?.abtest?.phaseRemaining ?? 0)) left"
-        } else {
-            phase = online ? "" : "Not running"
-        }
-        if let err = nonEmpty(status?.commandError) { phase = err }
-        // Instead of the old helper's "unknown command", say what to do.
-        if online && !canTest { phase = Self.helperTooOld }
-    }
-}
-
-// Spots the end of an A/B test in successive STATUS replies, so the app fetches
-// its result whether or not the dashboard was on screen at that moment.
-struct TestEndWatcher {
-    private var last: String?
-
-    // True once per test: for the first idle status after one showing a test running.
-    mutating func ended(phase: String?) -> Bool {
-        defer { last = phase }
-        return (last ?? "idle") != "idle" && phase == "idle"
-    }
-}
-
-struct PingSavedResults {
-    struct Metric {
-        enum Kind { case ms, percent, count }
-        var title: String
-        var kind: Kind
-        var value: (LatencySummary) -> Double?
-    }
-
-    struct MetricRow {
-        var title: String
-        var allowed: String
-        var blocked: String
-        var saved: Styled
-    }
-
-    struct HistoryRow: Identifiable {
-        var id: Int
-        var when: String
-        var length: String
-        var allowedP95: String
-        var blockedP95: String
-        var saved: Styled
-        var spikes: String
-    }
-
-    static let metricList: [Metric] = [
-        Metric(title: "Average", kind: .ms) { $0.avg },
-        Metric(title: "Median", kind: .ms) { $0.p50 },
-        Metric(title: "p95", kind: .ms) { $0.p95 },
-        Metric(title: "Max", kind: .ms) { $0.max },
-        Metric(title: "Jitter", kind: .ms) { $0.jitter },
-        Metric(title: "Packet loss", kind: .percent) { $0.loss },
-        Metric(title: "Spikes", kind: .count) { $0.spikes.map(Double.init) },
-    ]
-
-    var metrics: [MetricRow]
-    var headline: String
-    var rows: [HistoryRow]
-
-    private static func value(_ m: Metric, _ s: LatencySummary?) -> String {
-        guard let s, let v = m.value(s) else { return "—" }
-        switch m.kind {
-        case .ms: return Fmt.ms(v)
-        case .percent: return Fmt.percent(v, decimals: 1)
-        case .count: return String(Int(v))
-        }
-    }
-
-    // allowed - blocked: positive means blocking AWDL helped.
-    private static func saved(_ m: Metric, _ a: LatencySummary?, _ b: LatencySummary?) -> Styled {
-        guard let x = a.flatMap(m.value), let y = b.flatMap(m.value), m.kind == .count || (x >= 0 && y >= 0) else {
-            return Styled("—", .secondary)
-        }
-        let d = x - y
-        let noise = m.kind == .percent ? 0.05 : 0.5
-        let tone: Tone = d >= noise ? .green : d <= -noise ? .orange : .secondary  // as Fmt.saved rounds: 0.5 ms is "1 ms less"
-        switch m.kind {
-        case .ms:
-            return Styled(Fmt.saved(d), tone)
-        case .percent:
-            return Styled(abs(d) < noise ? "no change" : String(format: "%.1f pts %@", abs(d), d > 0 ? "less" : "more"), tone)
-        case .count:
-            return Styled(abs(d) < noise ? "no change" : String(format: "%.0f %@", abs(d), d > 0 ? "fewer" : "more"), tone)
-        }
-    }
-
-    init(results: [ABResult]?) {
-        let latest = results?.last
-        let a = latest?.allow, b = latest?.block
-        metrics = Self.metricList.map { m in
-            latest == nil
-                ? MetricRow(title: m.title, allowed: "—", blocked: "—", saved: Styled("—", .secondary))
-                : MetricRow(title: m.title, allowed: Self.value(m, a), blocked: Self.value(m, b), saved: Self.saved(m, a, b))
-        }
-
-        if latest == nil {
-            headline = "No test yet. Pick a length and press Run Test."
-        } else if (a?.n ?? 0) - (a?.lost ?? 0) < 2 || (b?.n ?? 0) - (b?.lost ?? 0) < 2 {
-            headline = "The last test didn't collect enough probes. Check your internet connection and try again."
-        } else {
-            let p95 = (a?.p95 ?? 0) - (b?.p95 ?? 0)
-            let spikes = (a?.spikes ?? 0) - (b?.spikes ?? 0)
-            let plural = spikes == 1 ? "" : "s"
-            if p95 >= 1 {
-                headline = String(format: "Blocking AWDL cut your p95 ping by %.0f ms", p95)
-                    + (spikes > 0 ? " and removed \(spikes) spike\(plural)" : "") + "."
-            } else if spikes > 0 {
-                headline = "Blocking AWDL removed \(spikes) latency spike\(plural); p95 stayed about the same."
-            } else {
-                headline = "No measurable difference this time. AWDL may have been idle; try again while gaming or streaming."
-            }
-        }
-
-        rows = (results ?? []).enumerated().reversed().map { i, r in
-            let d = (r.allow?.p95 ?? 0) - (r.block?.p95 ?? 0)
-            return HistoryRow(id: i, when: Fmt.clock(r.t ?? 0), length: Fmt.duration(r.seconds ?? 0),
-                              allowedP95: Fmt.ms(r.allow?.p95), blockedP95: Fmt.ms(r.block?.p95),
-                              saved: Styled(Fmt.saved(d), d >= 0.5 ? .green : d <= -0.5 ? .orange : .secondary),
-                              spikes: "\(Fmt.count(r.allow?.spikes)) → \(Fmt.count(r.block?.spikes))")
-        }
     }
 }
 
@@ -516,8 +335,7 @@ struct ActivityInfo {
         case "periodic check": return "Found AWDL on during the 2-second check; switched it off"
         case "startup": return "AWDL was on when AWDLGuard started; switched it off"
         case "guard enabled": return "Block AWDL was switched on"
-        case "A/B test": return "A/B test: blocked phase started"
-        default: return reason.hasPrefix("A/B test") ? "\(reason): switched AWDL off" : reason
+        default: return reason
         }
     }
 
@@ -533,30 +351,23 @@ struct ActivityInfo {
 
 // MARK: - Errors that must outlive the next poll
 
-// A command's error (bad target, a test already running…) comes back once, in
-// that command's reply; the once-a-second STATUS has none. Open at login
-// errors come from the app itself. Each stays until the next try, instead of
-// vanishing at the next STATUS.
+// A command's error (say, a bad target) comes back once, in that command's reply;
+// the once-a-second STATUS has none. Open at login errors come from the app itself.
+// Each stays until the next try, instead of vanishing at the next STATUS.
 struct Notices {
     private(set) var command: String?
     private(set) var app: String?
-    private var commandName = ""  // first word of the command that failed, e.g. "TARGET"
 
-    // The reply to `name` (nil: no reply). Replaces the previous command's error.
-    mutating func replied(to reply: DaemonStatus?, command name: String = "") {
-        command = nonEmpty(reply?.commandError)
-        commandName = String(name.split(separator: " ").first ?? "")
-    }
+    // A command's reply (nil: no reply). Replaces the previous command's error.
+    mutating func replied(to reply: DaemonStatus?) { command = nonEmpty(reply?.commandError) }
 
     // Result of turning Open at login on or off.
     mutating func loginChanged(error: String?) { app = error }
 
-    // A STATUS as the screens should see it: with the last command's error, or only
-    // if that command starts with `onlyFrom` (Ping Saved shows just the A/B test's errors).
-    func applied(to status: DaemonStatus?, onlyFrom prefix: String? = nil) -> DaemonStatus? {
+    // A STATUS as the screens should see it: with the last command's error.
+    func applied(to status: DaemonStatus?) -> DaemonStatus? {
         guard var st = status else { return nil }
-        // A command's own reply carries its error too; replied(to:) has already recorded it.
-        st.commandError = prefix == nil || commandName == prefix ? command : nil
+        st.commandError = command
         return st
     }
 }

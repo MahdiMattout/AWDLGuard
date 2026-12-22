@@ -3,9 +3,9 @@ import Combine
 import ServiceManagement
 
 enum DashboardTab: Int, CaseIterable {
-    case overview, latency, pingSaved, apps, activity
+    case overview, latency, apps, activity
 
-    var title: String { ["Overview", "Latency", "Ping Saved", "Apps", "Activity"][rawValue] }
+    var title: String { ["Overview", "Latency", "Apps", "Activity"][rawValue] }
 }
 
 // Everything the menu bar panel and the dashboard window show, kept fresh from
@@ -17,12 +17,10 @@ final class AppModel: ObservableObject {
     static let slowEvery = 5  // HISTORY / EVENTS / GAMES every 5th status update while the window is open
 
     @Published private(set) var status: DaemonStatus?
-    @Published private(set) var pingSavedStatus: DaemonStatus?  // status with only the A/B test's errors
     @Published private(set) var helperState: HelperState = .notInstalled
     @Published private(set) var history: HistoryReply?
     @Published private(set) var events: EventsReply?
     @Published private(set) var games: GamesReply?
-    @Published private(set) var results: [ABResult]?
     @Published private(set) var netRows: [NetDisplayRow] = []
     @Published private(set) var netEmptyText = "Measuring…"
     @Published private(set) var loginItemEnabled = false
@@ -33,9 +31,7 @@ final class AppModel: ObservableObject {
         didSet { if selectedTab == .apps { sampleNetUsage() } }
     }
 
-    // Choices on the tabs that outlive switching between them.
-    @Published var latencyRange = LatencyRange.hour
-    @Published var abTestSeconds = 30
+    @Published var latencyRange = LatencyRange.hour  // outlives switching between tabs
 
     // Called after every status update (menu bar item, first-launch prompt).
     var onStatus: ((DaemonStatus?) -> Void)?
@@ -47,7 +43,6 @@ final class AppModel: ObservableObject {
     private var pollInFlight = false
     private var netInFlight = false
     private var ticks = 0
-    private var testEnd = TestEndWatcher()
     private var iconCache: [String: NSImage] = [:]
 
     var fromDiskImage: Bool { Core.runningFromDiskImage(Bundle.main.bundlePath) }
@@ -76,7 +71,7 @@ final class AppModel: ObservableObject {
         ipc.async {
             let st = Core.request(command).flatMap { Reply.decode(DaemonStatus.self, from: $0) }
             DispatchQueue.main.async {
-                self.notices.replied(to: st, command: command)
+                self.notices.replied(to: st)
                 self.apply(st)
             }
         }
@@ -93,13 +88,9 @@ final class AppModel: ObservableObject {
 
     private func apply(_ st: DaemonStatus?) {
         status = notices.applied(to: st)
-        pingSavedStatus = notices.applied(to: st, onlyFrom: "ABTEST")
         helperState = Core.helperState(reachable: st != nil, daemonVersion: st?.version ?? "",
                                        appVersion: Self.appVersion,
                                        plistInstalled: FileManager.default.fileExists(atPath: Self.launchdPlist))
-        // Fetch the new result as soon as an A/B test finishes, even with the dashboard
-        // minimized or hidden: restoring it doesn't refresh.
-        if testEnd.ended(phase: st?.abtest?.phase) { refreshResults() }
         if dashboardVisible {
             ticks += 1
             if ticks % Self.slowEvery == 0 { refreshSlow() }
@@ -109,7 +100,6 @@ final class AppModel: ObservableObject {
 
     func refreshAll() {
         refreshSlow()
-        refreshResults()
         sampleNetUsage()
     }
 
@@ -117,10 +107,6 @@ final class AppModel: ObservableObject {
         query("HISTORY", HistoryReply.self, ok: { $0.ok }) { self.history = $0 }
         query("EVENTS", EventsReply.self, ok: { $0.ok }) { self.events = $0 }
         query("GAMES", GamesReply.self, ok: { $0.ok }) { self.games = $0 }
-    }
-
-    private func refreshResults() {
-        query("ABTEST RESULTS", ABResultsReply.self, ok: { $0.ok }) { self.results = $0?.results }
     }
 
     // MARK: Network usage (Apps tab)
