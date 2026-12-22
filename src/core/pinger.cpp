@@ -8,8 +8,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include <chrono>
 #include <cstring>
+#include <ctime>
 
 namespace {
 
@@ -19,6 +19,20 @@ uint16_t checksum(const uint8_t* data, size_t len) {
     if (len & 1) sum += static_cast<uint32_t>(data[len - 1] << 8);
     while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
     return htons(static_cast<uint16_t>(~sum));
+}
+
+}  // namespace
+
+PingTime PingTime::now() {
+    return {std::chrono::nanoseconds(::clock_gettime_nsec_np(CLOCK_UPTIME_RAW)),
+            std::chrono::nanoseconds(::clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW))};
+}
+
+namespace {
+
+bool slept_between(const PingTime& a, const PingTime& b) {
+    // The clocks are read one after the other, so allow for a small difference.
+    return (b.total - a.total) - (b.awake - a.awake) > std::chrono::milliseconds(100);
 }
 
 }  // namespace
@@ -46,7 +60,6 @@ bool Pinger::set_target(const std::string& host, std::string* err) {
 }
 
 double Pinger::ping_once(int timeout_ms) {
-    using clock = std::chrono::steady_clock;
     if (!has_target_) return -1;
     if (fd_ < 0) {
         fd_ = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP);
@@ -64,17 +77,19 @@ double Pinger::ping_once(int timeout_ms) {
     const uint16_t ck = checksum(pkt, sizeof pkt);
     std::memcpy(pkt + 2, &ck, 2);
 
-    const auto sent = clock::now();
+    const PingTime sent = now_();
     if (::sendto(fd_, pkt, sizeof pkt, 0, reinterpret_cast<const sockaddr*>(&addr_), sizeof addr_) < 0)
         return -1;
 
-    const auto deadline = sent + std::chrono::milliseconds(timeout_ms);
+    const auto deadline = sent.awake + std::chrono::milliseconds(timeout_ms);
     uint8_t buf[1500];
     for (;;) {
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - clock::now()).count();
+        const PingTime now = now_();
+        if (slept_between(sent, now)) return kSlept;
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now.awake).count();
         if (left <= 0) return -1;
         pollfd p{fd_, POLLIN, 0};
-        if (::poll(&p, 1, static_cast<int>(left)) <= 0) return -1;
+        if (::poll(&p, 1, static_cast<int>(left)) <= 0) return slept_between(sent, now_()) ? kSlept : -1;
         const ssize_t n = ::recv(fd_, buf, sizeof buf, 0);
         if (n <= 0) continue;
 
@@ -86,7 +101,9 @@ double Pinger::ping_once(int timeout_ms) {
         uint16_t rseq;
         std::memcpy(&rseq, icmp + 6, 2);
         if (icmp[0] == ICMP_ECHOREPLY && ntohs(rseq) == seq) {
-            return std::chrono::duration<double, std::milli>(clock::now() - sent).count();
+            const PingTime got = now_();
+            if (slept_between(sent, got)) return kSlept;
+            return std::chrono::duration<double, std::milli>(got.awake - sent.awake).count();
         }
         // Stale reply from an earlier, timed-out probe: keep waiting.
     }
