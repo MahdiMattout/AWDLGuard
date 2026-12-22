@@ -36,7 +36,6 @@ struct DataTable: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let table = NSTableView()
         table.style = .fullWidth
-        table.usesAlternatingRowBackgroundColors = true
         table.allowsColumnReordering = false
         table.allowsEmptySelection = true
         table.selectionHighlightStyle = .none
@@ -64,7 +63,9 @@ struct DataTable: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.rows = rows
-        (scroll.documentView as? NSTableView)?.reloadData()
+        guard let table = scroll.documentView as? NSTableView else { return }
+        table.usesAlternatingRowBackgroundColors = !rows.isEmpty  // no stripes behind the "nothing yet" message
+        table.reloadData()
     }
 
     final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {

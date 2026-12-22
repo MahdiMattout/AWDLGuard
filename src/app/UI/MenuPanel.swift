@@ -15,39 +15,28 @@ struct MenuPanel: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        let info = PanelInfo(status: model.status, now: Date().timeIntervalSince1970)
+        let info = ProtectionInfo(status: model.status)
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("AWDLGuard").font(.system(size: 15, weight: .bold))
-                Spacer()
-                Text(info.pill).font(.system(size: 11, weight: .semibold))
+            HStack(spacing: 10) {
+                Image(systemName: info.symbol).font(.system(size: 24)).foregroundColor(info.tone.color)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(info.title).font(.system(size: 15, weight: .bold))
+                    if !info.detail.isEmpty { Text(info.detail).font(.system(size: 11)).foregroundColor(.secondary) }
+                }
             }
 
             if let banner = model.helperBanner { HelperBannerView(banner: banner, action: actions.repair) }
 
-            row("Block AWDL") {
-                Toggle("Block AWDL", isOn: Binding(get: { info.guardOn },
-                                                   set: { model.send($0 ? "GUARD ON" : "GUARD OFF") }))
-                    .toggleStyle(.switch).controlSize(.small).labelsHidden().disabled(!info.guardEnabled)
-            }
-            row("awdl0 interface") { Text(info.awdl).font(.system(size: 12, weight: .medium)) }
-            row("Re-enables blocked") { Text(info.blocks).font(.system(size: 12, weight: .medium)).monospacedDigit() }
-            row("Running for") { Text(info.uptime).font(.system(size: 12)).monospacedDigit().foregroundColor(.secondary) }
-
-            Divider()
-
-            Text("Latency (last 2 min)").font(.system(size: 12, weight: .semibold))
-            LiveLatencyChart(samples: model.status?.samples ?? []).frame(height: 110)
-            HStack(spacing: 0) {
-                stat("now", Styled(info.now))
-                stat("avg 1m", Styled(info.avg))
-                stat("jitter", Styled(info.jitter))
-                stat("max 1m", Styled(info.max))
-                stat("loss", info.loss)
+            if let status = model.status {
+                row("Block AWDL") { BlockSwitch(info: info).controlSize(.small) }
+                row("Blocked today") { value(BlockedInfo(status: status, now: Date().timeIntervalSince1970).short) }
+                if let games = status.games, !games.isEmpty { row("Playing now") { value(games.joined(separator: ", ")) } }
+                Divider()
+                connection(ConnectionInfo(status: status), samples: status.samples ?? [])
             }
 
-            if let notice = model.panelNotice ?? info.error {
-                Text(notice).font(.system(size: 11)).foregroundColor(Color(nsColor: .systemOrange))
+            if let notice = model.panelNotice ?? info.problem {
+                Text(notice).font(.system(size: 11)).foregroundColor(Tone.orange.color)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let activity = model.updateActivity {
@@ -93,12 +82,26 @@ struct MenuPanel: View {
         }
     }
 
-    private func stat(_ caption: String, _ value: Styled) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.system(size: 13, weight: .semibold)).monospacedDigit()
-            Text(caption).font(.system(size: 10)).foregroundColor(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private func value(_ text: String) -> some View {
+        Text(text).font(.system(size: 12, weight: .medium)).monospacedDigit().lineLimit(1)
     }
 
+    @ViewBuilder private func connection(_ info: ConnectionInfo, samples: [Double]) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Verdict(info: info)
+            Spacer()
+            Text(info.now).font(.system(size: 15, weight: .semibold)).monospacedDigit().help(Explain.now)
+        }
+        LiveChartView(samples: samples, compact: true).frame(height: 100)
+        HStack(spacing: 0) {
+            stat("Average", Styled(info.average), Explain.average)
+            stat("Slowest 5%", Styled(info.slowest), Explain.slowest)
+            stat("Jitter", Styled(info.jitter), Explain.jitter)
+            stat("Lost pings", info.loss, Explain.loss)
+        }
+    }
+
+    private func stat(_ caption: String, _ value: Styled, _ help: String) -> some View {
+        Stat(caption, value, help: help, size: 13).frame(maxWidth: .infinity, alignment: .leading)
+    }
 }

@@ -34,28 +34,62 @@ struct Card<Content: View>: View {
     }
 }
 
-// A big value over a caption.
-struct StatCard: View {
+// A value over its caption; pointing at it explains the term.
+struct Stat: View {
     var caption: String
     var value: Styled
-    var size: CGFloat = 20
+    var help: String
+    var size: CGFloat = 17
 
-    init(_ caption: String, _ value: String, size: CGFloat = 20) {
-        self.init(caption, Styled(value), size: size)
+    init(_ caption: String, _ value: Styled, help: String, size: CGFloat = 17) {
+        (self.caption, self.value, self.help, self.size) = (caption, value, help, size)
     }
 
-    init(_ caption: String, _ value: Styled, size: CGFloat = 20) {
-        self.caption = caption
-        self.value = value
-        self.size = size
+    init(_ caption: String, _ value: String, help: String, size: CGFloat = 17) {
+        self.init(caption, Styled(value), help: help, size: size)
     }
 
     var body: some View {
-        Card(padding: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(value).font(.system(size: size, weight: .semibold)).monospacedDigit().lineLimit(1)
-                Text(caption).font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(size: size, weight: .semibold)).monospacedDigit()
+            Text(caption).font(.system(size: size > 15 ? 11 : 10)).foregroundColor(.secondary)
+        }
+        .lineLimit(1)
+        .help(help)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// A Stat in its own box.
+struct StatCard: View {
+    var stat: Stat
+
+    init(_ caption: String, _ value: Styled, help: String = "") { stat = Stat(caption, value, help: help) }
+    init(_ caption: String, _ value: String, help: String = "") { self.init(caption, Styled(value), help: help) }
+
+    var body: some View { Card(padding: 10) { stat } }
+}
+
+// The switch that turns protection on and off.
+struct BlockSwitch: View {
+    @EnvironmentObject private var model: AppModel
+    var info: ProtectionInfo
+
+    var body: some View {
+        Toggle("Block AWDL", isOn: Binding(get: { info.guardOn }, set: { model.send($0 ? "GUARD ON" : "GUARD OFF") }))
+            .toggleStyle(.switch).labelsHidden().disabled(!info.canSwitch)
+    }
+}
+
+// "● Steady": how the connection is doing.
+struct Verdict: View {
+    var info: ConnectionInfo
+    var size: CGFloat = 13
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(info.tone.color).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(info.title).font(.system(size: size, weight: .semibold))
         }
     }
 }
@@ -77,7 +111,6 @@ struct SectionTitle: View {
     }
 }
 
-// The tabs' layout: standard margins, 14 pt between sections.
 // The notice shown when the helper is missing, stopped, outdated or can't be
 // installed yet, with the button that fixes it. Used by the popover and the dashboard.
 struct HelperBannerView: View {
@@ -102,6 +135,29 @@ struct HelperBannerView: View {
     }
 }
 
+// The dashboard while the background service doesn't answer: there is nothing else to show.
+struct ServiceDownView: View {
+    let banner: HelperBanner
+    let repair: () -> Void
+
+    var body: some View {
+        let info = ProtectionInfo(status: nil)
+        VStack(spacing: 12) {
+            Image(systemName: info.symbol).font(.system(size: 44)).foregroundColor(info.tone.color)
+            Text(info.title).font(.system(size: 22, weight: .bold))
+            Text(banner.text).font(.system(size: 13)).foregroundColor(.secondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            if let button = banner.button {
+                Button(button, action: repair).keyboardShortcut(.defaultAction).controlSize(.large).padding(.top, 6)
+            }
+        }
+        .frame(maxWidth: 420, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .padding(20)
+    }
+}
+
+// The tabs' layout: standard margins, 14 pt between sections.
 struct TabPage<Content: View>: View {
     @ViewBuilder var content: Content
 

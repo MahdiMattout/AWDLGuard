@@ -45,8 +45,8 @@ your connection is, which is what AWDL disturbs; your game's own ping will be di
 
 | Tab | What it shows |
 |---|---|
-| Overview | Whether you're protected, how often macOS tried to turn AWDL back on today, live ping, jitter and packet loss, and the games running now. |
-| Latency | Your ping over the last 2 minutes, hour or day: average, worst moments, spikes and lost packets. |
+| Overview | Whether you're protected, how steady your connection is, your live ping, the games running now, and how often macOS tried to turn AWDL back on today. |
+| Latency | Your ping over the last 2 minutes, hour or day: average, worst moments, spikes and lost pings. |
 | Apps | Games and streaming apps it has seen, with your ping during each session; which apps are using the network right now; and which Apple features are available. |
 | Activity | Every time macOS turned AWDL back on and AWDLGuard switched it off. |
 

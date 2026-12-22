@@ -56,10 +56,13 @@ enum Fmt {
         return f
     }()
 
+    // "14:05" (in the user's locale).
+    static func time(_ epoch: Double) -> String { today.string(from: Date(timeIntervalSince1970: epoch)) }
+
     // "14:05" today, "Dec 19, 14:05" otherwise (in the user's locale).
     static func clock(_ epoch: Double) -> String {
         let d = Date(timeIntervalSince1970: epoch)
-        return Calendar.current.isDateInToday(d) ? today.string(from: d) : other.string(from: d)
+        return Calendar.current.isDateInToday(d) ? time(epoch) : other.string(from: d)
     }
 
     // "2%" / "0.5%"; above zero but rounding to zero, "<1%" / "<0.1%", so a few lost
@@ -71,16 +74,21 @@ enum Fmt {
         return text + "%"
     }
 
+    // Lost pings, coloured by how much they hurt: a stray one in an hour isn't worth a colour.
+    static func loss(_ v: Double?, decimals: Int) -> Styled {
+        let share = v ?? 0
+        return Styled(percent(v, decimals: decimals), share >= 2 ? .red : share >= 0.5 ? .orange : .label)
+    }
+
+    // "1 spike", "3 spikes".
+    static func plural(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+
     static func rate(_ bps: Double) -> String {
         if bps < 1 { return "—" }
         // Switch units where the rounded value would reach 1000.
         if bps < 999.5 { return String(format: "%.0f B/s", bps) }
         if bps < 999_950 { return String(format: "%.1f KB/s", bps / 1000) }
         return String(format: "%.1f MB/s", bps / 1000 / 1000)
-    }
-
-    static func uptime(_ secs: Int64) -> String {
-        String(format: "%lldh %02lldm %02llds", secs / 3600, (secs / 60) % 60, secs % 60)
     }
 
     // A count from the daemon; "—" if the reply left it out.

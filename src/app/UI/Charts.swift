@@ -1,182 +1,222 @@
 import Charts
 import SwiftUI
 
-// The last 2 minutes, one probe per second, newest at the right edge. The line
-// breaks across lost probes, which show as red ticks; the green line is the average.
-struct LiveLatencyChart: View {
-    static let capacity = 120  // matches the daemon's report size
+// The latency charts. What they draw is worked out in Logic/ChartData.swift.
+
+// The last 2 minutes, newest at the right edge. `compact` (the menu bar panel)
+// leaves out the time labels, the legend and the readout.
+struct LiveChartView: View {
     var samples: [Double]
-
-    private struct Point: Identifiable {
-        var id: Int
-        var x: Int
-        var value: Double
-        var run: Int
-    }
+    var compact = false
+    @State private var pointer: Double?
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: NSColor.quaternaryLabelColor.withAlphaComponent(0.25)))
-            if samples.count < 2 {
-                Text("Waiting for samples…").font(.system(size: 9).monospacedDigit()).foregroundColor(.secondary)
-            } else {
-                chart.padding(.horizontal, 6).padding(.vertical, 8)
+        let data = LiveChart(samples: samples, maxSteps: compact ? 3 : 4)
+        let readout = pointer.flatMap { data.readout(at: $0) }
+        VStack(alignment: .leading, spacing: 8) {
+            if !compact {
+                ChartHeader(legend: [.ping, .average, .lost], readout: readout)
             }
-        }
-    }
-
-    private var chart: some View {
-        let ok = samples.filter { $0 >= 0 }
-        let top = max(50, ((ok.max() ?? 0) * 1.2 / 10).rounded(.up) * 10)
-        let avg = ok.isEmpty ? -1 : ok.reduce(0, +) / Double(ok.count)
-        let n = samples.count
-        var points: [Point] = []
-        var lost: [Int] = []
-        var run = 0
-        for (i, v) in samples.enumerated() {
-            let x = i - (n - 1)
-            if v < 0 {
-                lost.append(x)
-                run += 1
-            } else {
-                points.append(Point(id: i, x: x, value: min(v, top), run: run))
-            }
-        }
-        return Chart {
-            RuleMark(y: .value("mid", top / 2))
-                .foregroundStyle(Color(nsColor: .separatorColor))
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
-            if avg >= 0 {
-                RuleMark(y: .value("avg", min(avg, top)))
-                    .foregroundStyle(Color(nsColor: .systemGreen).opacity(0.6))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-            }
-            ForEach(lost, id: \.self) { x in
-                RuleMark(x: .value("t", x))
-                    .foregroundStyle(Color(nsColor: .systemRed).opacity(0.6))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-            }
-            ForEach(points) { p in
-                LineMark(x: .value("t", p.x), y: .value("ms", p.value), series: .value("run", p.run))
-                    .foregroundStyle(Color.accentColor)
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-            }
-        }
-        .chartXScale(domain: -(Self.capacity - 1)...0)
-        .chartYScale(domain: 0...top)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .overlay(alignment: .topLeading) {
-            Text(String(format: "%.0f ms", top)).font(.system(size: 9).monospacedDigit()).foregroundColor(.secondary)
-        }
-        .overlay(alignment: .leading) {
-            Text(String(format: "%.0f", top / 2)).font(.system(size: 9).monospacedDigit()).foregroundColor(.secondary)
-                .offset(y: -7)
-        }
-    }
-}
-
-// Per-minute history: average line, a band up to each minute's p95, red bars
-// for lost probes and orange dots for minutes with spikes.
-struct HistoryChart: View {
-    var buckets: [MinuteBucket]
-    var span: Double
-    var end: Double
-
-    private struct Minute: Identifiable {
-        var id: Double { t }
-        var t: Double
-        var avg: Double
-        var p95: Double
-        var run: Int
-    }
-
-    private static let timeFormat: DateFormatter = {
-        let f = DateFormatter()
-        f.dateFormat = "HH:mm"
-        return f
-    }()
-
-    var body: some View {
-        let start = end - span
-        let shown = buckets.filter { $0.t + 60 > start && $0.t <= end }
-        let peak = shown.map { max($0.summary.p95 ?? 0, $0.summary.avg ?? 0) }.max() ?? 0
-        let top = max(50, (peak * 1.15 / 10).rounded(.up) * 10)
-
-        // Contiguous runs of minutes with data (a gap of more than a minute breaks the line).
-        var minutes: [Minute] = []
-        var run = 0
-        var prev = -1.0
-        for b in shown {
-            let avg = b.summary.avg ?? -1
-            if avg < 0 || (prev >= 0 && b.t - prev > 61) { run += 1 }
-            if avg >= 0 { minutes.append(Minute(t: b.t + 30, avg: min(avg, top), p95: min(max(b.summary.p95 ?? avg, 0), top), run: run)) }
-            prev = b.t
-        }
-        let runSizes = Dictionary(grouping: minutes, by: \.run).mapValues(\.count)
-        let lossy = shown.filter { ($0.summary.loss ?? 0) > 0 }
-        let spiky = shown.filter { ($0.summary.spikes ?? 0) > 0 }
-        let ticks = (0...4).map { start + span * Double($0) / 4 }
-
-        return Chart {
-            ForEach(minutes) { m in
-                AreaMark(x: .value("t", m.t), yStart: .value("avg", m.avg), yEnd: .value("p95", m.p95),
-                         series: .value("run", m.run))
-                    .foregroundStyle(Color.accentColor.opacity(0.18))
-            }
-            ForEach(minutes) { m in
-                LineMark(x: .value("t", m.t), y: .value("ms", m.avg), series: .value("run", m.run))
-                    .foregroundStyle(Color.accentColor)
-                    .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-                if runSizes[m.run] == 1 {
-                    PointMark(x: .value("t", m.t), y: .value("ms", m.avg))
-                        .foregroundStyle(Color.accentColor)
-                        .symbolSize(16)
+            chart(data, marked: readout == nil ? nil : pointer?.rounded())
+                .overlay {
+                    if data.isWaiting { ChartMessage(text: "Waiting for the first pings…") }
                 }
-            }
-            ForEach(lossy, id: \.t) { b in
-                RectangleMark(x: .value("t", b.t + 30), yStart: .value("ms", 0),
-                              yEnd: .value("loss", max((b.summary.loss ?? 0) / 100 * top, top * 0.02)),
-                              width: .ratio(1))
-                    .foregroundStyle(Color(nsColor: .systemRed).opacity(0.55))
-            }
-            ForEach(spiky, id: \.t) { b in
-                PointMark(x: .value("t", b.t + 30), y: .value("ms", top))
-                    .foregroundStyle(Color(nsColor: .systemOrange))
-                    .symbolSize(25)
-            }
         }
-        .chartXScale(domain: start...end)
-        .chartYScale(domain: 0...top)
+    }
+
+    private func chart(_ data: LiveChart, marked: Double?) -> some View {
+        Chart {
+            if let average = data.average {
+                RuleMark(y: .value("Average", average))
+                    .foregroundStyle(ChartKey.average.color)
+                    .lineStyle(ChartKey.averageLine)
+            }
+            ForEach(data.lost, id: \.self) { x in
+                RuleMark(x: .value("Seconds", x))
+                    .foregroundStyle(ChartKey.lost.color)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+            }
+            if !data.isWaiting { PingLine(points: data.points) }
+            if let marked { PointerLine(x: marked) }
+        }
+        .chartXScale(domain: -Double(LiveChart.seconds - 1)...0)
         .chartXAxis {
-            AxisMarks(values: ticks) { value in
-                AxisValueLabel {
-                    if let t = value.as(Double.self) {
-                        Text(abs(t - end) < 1 ? "now" : Self.timeFormat.string(from: Date(timeIntervalSince1970: t)))
-                            .font(.system(size: 10).monospacedDigit())
+            if !compact {
+                AxisMarks(values: [-Double(LiveChart.seconds - 1), -60, 0]) { value in
+                    AxisValueLabel(anchor: [.topLeading, .top, .topTrailing][value.index]) {
+                        AxisText(["2 min ago", "1 min ago", "now"][value.index])
                     }
                 }
             }
         }
-        .chartYAxis {
-            AxisMarks(position: .leading, values: (0...4).map { top * Double($0) / 4 }) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: (value.as(Double.self) ?? 0) > 0 ? [2, 3] : []))
-                    .foregroundStyle(Color(nsColor: .separatorColor))
-                AxisValueLabel {
-                    if let v = value.as(Double.self) { Text(String(format: "%.0f", v)).font(.system(size: 10).monospacedDigit()) }
+        .milliseconds(data.scale)
+        .onChartPointer($pointer)
+    }
+}
+
+// Minute by minute, over the last hour or day.
+struct HistoryChartView: View {
+    var minutes: [MinuteBucket]
+    var range: LatencyRange
+    @State private var pointer: Double?
+
+    var body: some View {
+        let data = HistoryChart(minutes: minutes, span: range.span, end: Date().timeIntervalSince1970)
+        let readout = pointer.flatMap { data.readout(at: $0) }
+        VStack(alignment: .leading, spacing: 8) {
+            ChartHeader(legend: [.ping, .slowest, .spike, .lost], readout: readout)
+            chart(data, marked: readout == nil ? nil : pointer)
+                .overlay {
+                    if data.isEmpty { ChartMessage(text: "No data for this period yet") }
+                }
+        }
+    }
+
+    private func chart(_ data: HistoryChart, marked: Double?) -> some View {
+        Chart {
+            ForEach(data.points) { p in
+                AreaMark(x: .value("Time", p.x), yStart: .value("Average", p.ms), yEnd: .value("Slowest 5%", p.high),
+                         series: .value("Run", p.run))
+                    .foregroundStyle(ChartKey.slowest.color)
+            }
+            // A strip along the bottom: height would read as milliseconds.
+            ForEach(data.lossy, id: \.self) { t in
+                RectangleMark(xStart: .value("Time", t - 30), xEnd: .value("Time", t + 30),
+                              yStart: .value("Lost", 0), yEnd: .value("Lost", data.scale.top * 0.04))
+                    .foregroundStyle(ChartKey.lost.color)
+            }
+            PingLine(points: data.points)
+            ForEach(data.spikes) { s in
+                PointMark(x: .value("Time", s.t), y: .value("Slowest", s.ms))
+                    .foregroundStyle(ChartKey.spike.color)
+                    .symbolSize(25)
+            }
+            if let marked { PointerLine(x: marked) }
+        }
+        .chartXScale(domain: data.start...data.end)
+        .chartXAxis {
+            AxisMarks(values: ChartTime.ticks(from: data.start, to: data.end, every: range.timeStep)) { value in
+                AxisTick(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Color(nsColor: .separatorColor))
+                AxisValueLabel(anchor: .top) { AxisText(Fmt.time(value.as(Double.self) ?? 0)) }
+            }
+        }
+        .milliseconds(data.scale)
+        .onChartPointer($pointer)
+    }
+}
+
+// MARK: - Shared parts
+
+// What each mark stands for; the legend and the marks take their colours from here.
+private enum ChartKey: String {
+    case ping = "Ping", average = "Average", slowest = "Slowest 5%", spike = "Spike", lost = "Lost pings"
+
+    static let averageLine = StrokeStyle(lineWidth: 1, dash: [4, 3])
+
+    var color: Color {
+        switch self {
+        case .ping: return .accentColor
+        case .average: return .secondary
+        case .slowest: return .accentColor.opacity(0.2)
+        case .spike: return Tone.orange.color
+        case .lost: return Tone.red.color.opacity(0.7)
+        }
+    }
+
+    @ViewBuilder var swatch: some View {
+        switch self {
+        case .ping: Capsule().fill(color).frame(width: 12, height: 2)
+        case .average:
+            Path { $0.move(to: CGPoint(x: 0, y: 1)); $0.addLine(to: CGPoint(x: 14, y: 1)) }
+                .stroke(color, style: Self.averageLine).frame(width: 14, height: 2)
+        case .slowest: RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 12, height: 8)
+        case .spike: Circle().fill(color).frame(width: 6, height: 6)
+        case .lost: Rectangle().fill(color).frame(width: 2, height: 10)
+        }
+    }
+}
+
+// The legend, and on the right what is under the pointer.
+private struct ChartHeader: View {
+    var legend: [ChartKey]
+    var readout: String?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(legend, id: \.self) { key in
+                HStack(spacing: 5) {
+                    key.swatch
+                    Text(key.rawValue)
+                }
+            }
+            Spacer()
+            if let readout { Text(readout).monospacedDigit().foregroundColor(.primary) }
+        }
+        .font(.system(size: 11)).foregroundColor(.secondary).lineLimit(1)
+    }
+}
+
+private struct ChartMessage: View {
+    var text: String
+    var body: some View { Text(text).font(.system(size: 12)).foregroundColor(.secondary) }
+}
+
+private struct AxisText: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).font(.system(size: 10)).monospacedDigit().foregroundColor(.secondary) }
+}
+
+private struct PingLine: ChartContent {
+    var points: [ChartPoint]
+
+    var body: some ChartContent {
+        ForEach(points) { p in
+            LineMark(x: .value("Time", p.x), y: .value("Ping", p.ms), series: .value("Run", p.run))
+                .foregroundStyle(ChartKey.ping.color)
+                .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            if p.alone {
+                PointMark(x: .value("Time", p.x), y: .value("Ping", p.ms))
+                    .foregroundStyle(ChartKey.ping.color)
+                    .symbolSize(16)
+            }
+        }
+    }
+}
+
+private struct PointerLine: ChartContent {
+    var x: Double
+
+    var body: some ChartContent {
+        RuleMark(x: .value("Pointer", x)).foregroundStyle(Color.secondary).lineStyle(StrokeStyle(lineWidth: 1))
+    }
+}
+
+private extension View {
+    // The vertical scale: a faint line and a label at every step, the top one with its unit.
+    func milliseconds(_ scale: ChartScale) -> some View {
+        chartYScale(domain: 0...scale.top)
+            .chartYAxis {
+                AxisMarks(position: .leading, values: scale.lines) { value in
+                    let ms = value.as(Double.self) ?? 0
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1)).foregroundStyle(Color(nsColor: .separatorColor).opacity(ms == 0 ? 1 : 0.5))
+                    AxisValueLabel { AxisText(String(format: ms == scale.top ? "%.0f ms" : "%.0f", ms)) }
+                }
+            }
+    }
+
+    // Keeps `x` at the chart position under the pointer (nil when it leaves).
+    func onChartPointer(_ x: Binding<Double?>) -> some View {
+        chartOverlay { proxy in
+            GeometryReader { geo in
+                Rectangle().fill(.clear).contentShape(Rectangle()).onContinuousHover { phase in
+                    if case .active(let p) = phase {
+                        x.wrappedValue = proxy.value(atX: p.x - geo[proxy.plotAreaFrame].minX, as: Double.self)
+                    } else {
+                        x.wrappedValue = nil
+                    }
                 }
             }
         }
-        .chartPlotStyle { plot in
-            plot.overlay {
-                if minutes.isEmpty && lossy.isEmpty {
-                    Text("No data for this period yet").font(.system(size: 12)).foregroundColor(.secondary)
-                }
-            }
-        }
-        .overlay(alignment: .topLeading) {
-            Text("ms").font(.system(size: 10)).foregroundColor(.secondary).offset(x: 0, y: -14)
-        }
-        .padding(.top, 14)
     }
 }
