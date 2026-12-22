@@ -11,7 +11,9 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -23,6 +25,8 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #ifndef AWDLGUARDD_PATH
 #error "AWDLGUARDD_PATH must point at the awdlguardd binary"
@@ -429,6 +433,142 @@ TEST(games_detects_running_game_and_records_session) {
     CHECK(sessions.find("\"name\":\"Test Game\"") != std::string::npos);
     CHECK(num(field(sessions, "start")) > 0);
     CHECK(num(field(sessions, "end")) >= num(field(sessions, "start")));
+}
+
+// ---- Use cases found untested in the December 2026 review -------------------
+
+namespace {
+
+int connect_to(const std::string& path) {
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    ::strlcpy(addr.sun_path, path.c_str(), sizeof addr.sun_path);
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (::connect(fd, reinterpret_cast<const sockaddr*>(&addr), sizeof addr) != 0) {
+        ::close(fd);
+        return -1;
+    }
+    const int on = 1;
+    ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
+    return fd;
+}
+
+// Runs awdlguardd with these arguments and returns its exit status and output.
+std::pair<int, std::string> run_daemon(std::vector<std::string> args) {
+    TempDir dir;
+    const auto out = dir.file("out");
+    std::vector<const char*> argv{AWDLGUARDD_PATH};
+    for (const auto& a : args) argv.push_back(a.c_str());
+    argv.push_back(nullptr);
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_addopen(&fa, STDOUT_FILENO, out.c_str(), O_WRONLY | O_CREAT, 0644);
+    posix_spawn_file_actions_adddup2(&fa, STDOUT_FILENO, STDERR_FILENO);
+    pid_t pid = -1;
+    const int rc = ::posix_spawn(&pid, AWDLGUARDD_PATH, &fa, nullptr, const_cast<char**>(argv.data()), environ);
+    posix_spawn_file_actions_destroy(&fa);
+    if (rc != 0) return {-1, ""};
+    int status = 0;
+    ::waitpid(pid, &status, 0);
+    return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, read_file(out)};
+}
+
+}  // namespace
+
+TEST(silent_and_broken_clients_dont_block_others) {
+    Fixture f;
+    REQUIRE(f.daemon.start());
+    const auto path = f.dir.file("s.sock");
+    const int silent = connect_to(path), half = connect_to(path), gone = connect_to(path), endless = connect_to(path);
+    REQUIRE(silent >= 0 && half >= 0 && gone >= 0 && endless >= 0);
+    (void)::write(half, "STA", 3);  // never finishes its line
+    (void)::write(gone, "STATUS\n", 7);
+    ::close(gone);  // doesn't wait for the reply
+    const std::string junk(2000, 'x');  // longer than any command, without a line end
+    (void)::write(endless, junk.data(), junk.size());
+    CHECK(field(f.daemon.send("STATUS"), "ok") == "true");
+    for (const int fd : {silent, half, endless}) ::close(fd);
+    CHECK(field(f.daemon.send("STATUS"), "ok") == "true");
+}
+
+TEST(starts_again_after_a_crash) {
+    TempDir dir;
+    const auto sock = dir.file("s.sock"), conf = dir.file("config"), log = dir.file("log");
+    {
+        Daemon crashed(sock, conf, log);
+        REQUIRE(crashed.start());
+        crashed.send("GUARD OFF");
+    }  // SIGKILL: no clean-up
+    REQUIRE(std::filesystem::exists(sock));  // the dead one's socket is still there
+    Daemon again(sock, conf, log);
+    REQUIRE(again.start());
+    CHECK(field(again.send("STATUS"), "guard") == "false");
+}
+
+TEST(saved_sessions_survive_a_restart_and_damaged_lines_are_skipped) {
+    Fixture f;
+    const auto saved = [](const char* name, std::time_t start) {
+        awdl::GameSession s;
+        s.name = name;
+        s.start = start;
+        s.end = start + 600;
+        s.blocks = 4;
+        s.summary = awdl::summarize({20, 30, 90});
+        return awdl::serialize_session(s) + "\n";
+    };
+    write_file(f.dir.file("sessions"), saved("Roblox", 1000) + "\n" + "gs1 12 garbage\n" + std::string("\0\1\2\n", 4) +
+                                           saved("League of Legends", 5000) + "gs1 1000 16");
+    REQUIRE(f.daemon.start());
+    const auto sessions = section(f.daemon.send("GAMES"), "sessions");
+    const auto roblox = sessions.find("\"name\":\"Roblox\""), league = sessions.find("\"name\":\"League of Legends\"");
+    REQUIRE(roblox != std::string::npos && league != std::string::npos);
+    CHECK(roblox < league);
+    CHECK(sessions.find("\"name\"", league + 1) == std::string::npos);  // nothing else
+    CHECK(field(sessions, "start") == "1000");
+    CHECK(field(sessions, "blocks") == "4");
+    CHECK(num(field(section(sessions, "summary"), "n")) == 3);
+}
+
+TEST(settings_that_cannot_be_saved_still_apply_and_are_logged) {
+    if (::geteuid() == 0) SKIP("root can write anywhere");
+    Fixture f;
+    const auto locked = f.dir.file("locked");
+    std::filesystem::create_directory(locked);
+    ::chmod(locked.c_str(), 0555);
+    Daemon d(f.dir.file("s2.sock"), locked + "/config", f.dir.file("log2"));
+    REQUIRE(d.start());
+    CHECK(field(d.send("GUARD OFF"), "guard") == "false");
+    CHECK(field(d.send("STATUS"), "guard") == "false");
+    CHECK(read_file(f.dir.file("log2")).find("could not write config") != std::string::npos);
+    ::chmod(locked.c_str(), 0755);
+}
+
+TEST(command_line_mistakes_are_explained) {
+    const auto [unknown, unknown_out] = run_daemon({"--sokcet", "/tmp/x"});
+    CHECK(unknown == 2);
+    CHECK(unknown_out.find("usage:") != std::string::npos);
+    const auto [help, help_out] = run_daemon({"--help"});
+    CHECK(help == 0);
+    CHECK(help_out.find("usage:") != std::string::npos);
+}
+
+TEST(unusable_socket_path_stops_the_daemon_with_a_reason) {
+    TempDir dir;
+    const auto [too_long, long_out] = run_daemon({"--config", dir.file("c"), "--socket", "/tmp/" + std::string(200, 'x')});
+    CHECK(too_long == 1);
+    CHECK(long_out.find("socket path too long") != std::string::npos);
+    const auto [missing, missing_out] = run_daemon({"--config", dir.file("c"), "--socket", dir.file("nowhere/s.sock")});
+    CHECK(missing == 1);
+    CHECK(missing_out.find("cannot listen on") != std::string::npos);
+}
+
+TEST(probe_shows_the_interface_and_five_pings) {
+    const auto [status, out] = run_daemon({"--probe", "127.0.0.1"});
+    CHECK(status == 0);
+    CHECK(out.rfind("awdl0: ", 0) == 0);
+    CHECK(std::count(out.begin(), out.end(), '\n') == 6);
+    CHECK(out.find("127.0.0.1: ") != std::string::npos);
+    CHECK(run_daemon({"--probe", "no-such-host.invalid"}).first == 1);
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }

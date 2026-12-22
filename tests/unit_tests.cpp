@@ -15,7 +15,9 @@
 
 #include <signal.h>
 #include <spawn.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -28,6 +30,8 @@ extern char** environ;
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace {
 
@@ -570,6 +574,160 @@ TEST(nettop_sample_waits_for_a_slow_nettop) {
     REQUIRE(rows->size() == 1);
     CHECK((*rows)[0].process == "GeForceNOWStream");
     CHECK((*rows)[0].bytes_in == 5000);
+}
+
+// ---- Use cases found untested in the December 2026 review -------------------
+
+TEST(summarize_with_only_lost_pings) {
+    const auto s = awdl::summarize({-1, -1, -1});
+    CHECK(s.n == 3);
+    CHECK(s.lost == 3);
+    CHECK(near(s.loss, 100));
+    CHECK(s.avg < 0 && s.p50 < 0 && s.p95 < 0 && s.max < 0 && s.jitter < 0);
+    CHECK(s.spikes == 0);
+}
+
+TEST(summarize_measures_jitter_only_between_neighbouring_answers) {
+    CHECK(near(awdl::summarize({10, 14, -1, 50, 52}).jitter, 3));  // |14-10| and |52-50|, not 50-14
+    CHECK(awdl::summarize({10, -1, 50}).jitter < 0);
+}
+
+TEST(history_stays_in_order_when_the_clock_steps_back) {
+    awdl::MinuteHistory h(10);
+    h.add(10, 6000);
+    h.add(20, 3000);  // the clock was set back
+    h.add(30, 6061);
+    const auto b = h.buckets();
+    REQUIRE(b.size() == 2);
+    CHECK(b[0].start == 6000);
+    CHECK(b[0].summary.n == 2);
+    CHECK(b[1].start == 6060);
+}
+
+TEST(known_games_list_is_consistent) {
+    std::vector<std::string> names, processes;
+    for (const auto& g : awdl::known_games()) {
+        names.push_back(g.name);
+        CHECK(g.kind == "game" || g.kind == "streaming" || g.kind == "launcher");
+        CHECK(!g.processes.empty());
+        for (const auto& p : g.processes) {
+            processes.push_back(p);
+            CHECK(awdl::game_for_process(p) == g.name);
+        }
+        CHECK(awdl::game_kind(g.name) == g.kind);
+    }
+    for (auto* list : {&names, &processes}) {
+        std::sort(list->begin(), list->end());
+        CHECK(std::adjacent_find(list->begin(), list->end()) == list->end());  // nothing listed twice
+    }
+    CHECK(!awdl::game_kind("Solitaire").has_value());
+}
+
+TEST(two_games_at_once_have_their_own_sessions) {
+    awdl::SessionTracker tr;
+    tr.update({"League of Legends", "Roblox"}, 100);
+    tr.add_sample(20);
+    tr.add_block();
+    tr.update({"League of Legends"}, 200);  // Roblox quits
+    tr.add_sample(40);
+    tr.update({}, 300);
+    REQUIRE(tr.finished().size() == 2);
+    const auto &roblox = tr.finished()[0], &league = tr.finished()[1];
+    CHECK(roblox.name == "Roblox" && roblox.end == 200 && roblox.summary.n == 1);
+    CHECK(league.name == "League of Legends" && league.end == 300 && league.summary.n == 2);
+    CHECK(roblox.blocks == 1 && league.blocks == 1);
+    CHECK(near(league.summary.avg, 30));
+}
+
+TEST(restored_sessions_keep_the_newest) {
+    std::deque<awdl::GameSession> saved(5);
+    for (int i = 0; i < 5; ++i) saved[static_cast<std::size_t>(i)].start = i;
+    awdl::SessionTracker tr(3);
+    tr.restore_finished(saved);
+    REQUIRE(tr.finished().size() == 3);
+    CHECK(tr.finished().front().start == 2);
+    CHECK(tr.finished().back().start == 4);
+}
+
+TEST(incomplete_saved_session_is_rejected) {
+    awdl::GameSession s;
+    s.name = "Roblox";
+    s.start = 100;
+    s.end = 200;
+    s.summary = awdl::summarize({20, 25});
+    const auto line = awdl::serialize_session(s);
+    REQUIRE(awdl::parse_session(line).has_value());
+    // Cut anywhere before the name, or with a number that isn't one.
+    for (std::size_t n = 0; n <= line.size() - s.name.size(); ++n) CHECK(!awdl::parse_session(line.substr(0, n)).has_value());
+    CHECK(!awdl::parse_session("gs2" + line.substr(3)).has_value());
+    CHECK(!awdl::parse_session("gs1 yesterday" + line.substr(7)).has_value());
+}
+
+TEST(net_usage_when_nettop_is_missing_or_says_nothing_useful) {
+    CHECK(!awdl::sample_net_usage(1, "/nonexistent/nettop").has_value());
+    CHECK(!awdl::sample_net_usage(1, "/usr/bin/true").has_value());  // no output at all
+    const auto rows = awdl::sample_net_usage(1, "/bin/echo");        // output, but not nettop's
+    REQUIRE(rows.has_value());
+    CHECK(rows->empty());
+}
+
+namespace {
+
+// A stand-in for the background service: accepts one client and answers with `parts`.
+struct FakeService {
+    std::string dir, path;
+    int listener = -1;
+    std::thread thread;
+
+    FakeService(std::vector<std::string> parts, int linger_ms) {
+        char tmpl[] = "/tmp/awdlg-ipc.XXXXXX";
+        dir = ::mkdtemp(tmpl);
+        path = dir + "/s";
+        sockaddr_un addr{};
+        addr.sun_family = AF_UNIX;
+        ::strlcpy(addr.sun_path, path.c_str(), sizeof addr.sun_path);
+        listener = ::socket(AF_UNIX, SOCK_STREAM, 0);
+        ::bind(listener, reinterpret_cast<const sockaddr*>(&addr), sizeof addr);
+        ::listen(listener, 1);
+        thread = std::thread([this, parts, linger_ms] {
+            const int c = ::accept(listener, nullptr, nullptr);
+            for (const auto& p : parts) {
+                (void)::write(c, p.data(), p.size());
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(linger_ms));
+            ::close(c);
+        });
+    }
+    ~FakeService() {
+        thread.join();
+        ::close(listener);
+        ::unlink(path.c_str());
+        ::rmdir(dir.c_str());
+    }
+};
+
+}  // namespace
+
+TEST(ipc_request_joins_a_reply_that_arrives_in_pieces) {
+    FakeService s({"{\"ok\":", "true", "}\n"}, 0);
+    CHECK(ipc::request("STATUS", s.path, 2000) == std::string("{\"ok\":true}"));
+}
+
+TEST(ipc_request_gives_up_on_a_silent_service) {
+    FakeService s({}, 600);
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(!ipc::request("STATUS", s.path, 200).has_value());
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(550));
+}
+
+TEST(ipc_request_rejects_a_reply_that_is_cut_short) {
+    FakeService s({"{\"ok\":tr"}, 0);
+    CHECK(!ipc::request("STATUS", s.path, 2000).has_value());
+}
+
+TEST(ipc_request_rejects_a_socket_path_that_is_too_long) {
+    CHECK(!ipc::request("STATUS", "/tmp/" + std::string(200, 'x')).has_value());
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }
