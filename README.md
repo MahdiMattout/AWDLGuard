@@ -23,8 +23,8 @@ Get `AWDLGuard-<version>.pkg`, the installer, from the
 2. Open **System Settings → Privacy & Security**, scroll down to the message about the
    package and click **Open Anyway**, then confirm with your password. You only do this once.
 3. The installer opens: click **Continue**, then **Install**, and enter your password.
-   It installs AWDLGuard and its background helper, which keeps AWDL off and starts at
-   every boot, then opens AWDLGuard.
+   It installs AWDLGuard, including the background service that keeps AWDL off and
+   starts at every boot, then opens it.
 
 AWDLGuard then lives in the menu bar. Tick **Open at login** in its panel to have it
 there after a restart too.
@@ -68,13 +68,13 @@ Switch it back on before you play.
 
 ## Update
 
-Download the new package and open it the same way. It replaces AWDLGuard and its
-helper in one go; your settings and history stay.
+Download the new package and open it the same way. It replaces the old
+version; your settings and history stay.
 
 ## Uninstall
 
 Menu bar icon → **⋯** → **Uninstall AWDLGuard…**, then enter your password. This
-removes AWDLGuard, its helper, its settings and history, and turns AWDL back on.
+removes AWDLGuard with its settings and history, and turns AWDL back on.
 
 ## Building it yourself
 

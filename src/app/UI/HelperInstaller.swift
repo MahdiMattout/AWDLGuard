@@ -18,16 +18,16 @@ enum HelperInstaller {
         var info: NSDictionary?
         if NSAppleScript(source: source)?.executeAndReturnError(&info) != nil { return .done }
         if (info?[NSAppleScript.errorNumber] as? Int) == -128 { return .cancelled }  // user pressed Cancel
-        return .failed(info?[NSAppleScript.errorMessage] as? String ?? "The helper script failed.")
+        return .failed(info?[NSAppleScript.errorMessage] as? String ?? "The script failed.")
     }
 
     static func install() -> Outcome {
         run(script: "install-helper.sh",
-            prompt: "AWDLGuard wants to install its background helper, which keeps AWDL turned off.")
+            prompt: "AWDLGuard wants to repair its background service, which keeps AWDL turned off.")
     }
 
     static func uninstall() -> Outcome {
         run(script: "uninstall-awdlguard.sh",
-            prompt: "AWDLGuard wants to uninstall itself and its background helper, and turn AWDL back on.")
+            prompt: "AWDLGuard wants to uninstall itself and turn AWDL back on.")
     }
 }
