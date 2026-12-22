@@ -26,6 +26,13 @@ func registerRobustnessTests(_ t: Tests) {
         t.expect(AppsInfo.gameRows(decode(GamesReply.self, #"{"ok": true, "sessions": [{}]}"#), now: 100).map(\.name), ["?"])
     }
 
+    t.add("impossible_times_dont_crash_the_app") {
+        let games = decode(GamesReply.self, #"{"ok": true, "active": [{"name": "Roblox", "start": -9e18}], "sessions": [{"name": "Steam", "start": 0, "end": 9223372036854775807}]}"#)
+        t.expect(AppsInfo.gameRows(games, now: 9e18).count, 2)
+        let status = decode(DaemonStatus.self, #"{"games": ["Roblox"]}"#)
+        t.expect(PlayingInfo.rows(status: status, games: games, now: 9e18).count, 1)
+    }
+
     t.add("menu_bar_icon_and_ping_follow_the_status") {
         let item = { (json: String) -> StatusItemInfo in StatusItemInfo(status: decode(DaemonStatus.self, json)) }
         // Blocking, but this Mac has no AWDL: still the "blocked" icon.

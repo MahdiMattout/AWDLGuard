@@ -3,6 +3,7 @@
 #include "awdl.hpp"
 #include "config.hpp"
 #include "events.hpp"
+#include "files.hpp"
 #include "games.hpp"
 #include "helper.hpp"
 #include "history.hpp"
@@ -27,7 +28,9 @@ extern char** environ;
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -728,6 +731,111 @@ TEST(ipc_request_rejects_a_reply_that_is_cut_short) {
 
 TEST(ipc_request_rejects_a_socket_path_that_is_too_long) {
     CHECK(!ipc::request("STATUS", "/tmp/" + std::string(200, 'x')).has_value());
+}
+
+// ---- Bugs found by that review ------------------------------------------------
+
+TEST(ping_without_an_answer_is_lost_after_the_timeout) {
+    Pinger p;
+    REQUIRE(p.set_target("127.0.0.2"));  // loopback, but no interface has it: nothing answers
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(p.ping_once(300) == -1);
+    const auto took = std::chrono::steady_clock::now() - start;
+    CHECK(took >= std::chrono::milliseconds(250));
+    CHECK(took < std::chrono::seconds(3));
+    // The next target is unaffected by the ping that never came back.
+    REQUIRE(p.set_target("127.0.0.1"));
+    CHECK(p.ping_once(1000) >= 0);
+}
+
+// macOS hands every program the replies to everyone's pings.
+TEST(ping_ignores_replies_to_other_programs) {
+    Pinger silent, other;  // both start at the same sequence number, as two programs may
+    REQUIRE(silent.set_target("127.0.0.2"));
+    REQUIRE(other.set_target("127.0.0.1"));
+    double unanswered = 0;
+    std::thread waiting([&] { unanswered = silent.ping_once(500); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(other.ping_once(400) >= 0);
+    waiting.join();
+    CHECK(unanswered == -1);
+}
+
+TEST(blocks_are_counted_beyond_the_events_kept) {
+    awdl::EventLog log(3);
+    for (int i = 0; i < 1500; ++i) log.add(200000 + i, "interface event");
+    CHECK(log.events().size() == 3);
+    CHECK(log.count_since(200000) == 1500);
+    CHECK(log.count_since(200000 + 1000) == 500);
+    log.add(200000 + 26 * 3600, "interface event");  // the next day: yesterday's no longer matter
+    CHECK(log.count_since(200000 + 24 * 3600) == 1);
+}
+
+// A name that isn't text, or a number no session can have, would make the app reject the whole list.
+TEST(damaged_saved_session_is_rejected) {
+    awdl::GameSession s;
+    s.name = "Roblox";
+    s.start = 1000;
+    s.end = 1600;
+    s.summary = awdl::summarize({20, 25});
+    const auto accepted = [](const awdl::GameSession& x) { return awdl::parse_session(awdl::serialize_session(x)).has_value(); };
+    CHECK(accepted(s));
+    auto bad = s;
+    bad.name = "Rob\xff\xfelox";
+    CHECK(!accepted(bad));
+    bad = s;
+    bad.end = std::numeric_limits<std::time_t>::max();
+    CHECK(!accepted(bad));
+    bad = s;
+    bad.start = -5;
+    CHECK(!accepted(bad));
+    bad = s;
+    bad.blocks = std::numeric_limits<std::uint64_t>::max();
+    CHECK(!accepted(bad));
+    bad = s;
+    bad.summary.n = std::numeric_limits<std::size_t>::max();
+    CHECK(!accepted(bad));
+    // The clock was set back while playing: odd, but real.
+    bad = s;
+    bad.end = 900;
+    CHECK(accepted(bad));
+}
+
+// The Mac starts before its network: the target's name can't be looked up yet.
+TEST(ping_target_is_looked_up_again_until_it_is_found) {
+    int lookups = 0;
+    Pinger p(PingTime::now, [&](const std::string& host, sockaddr_in& address, std::string* err) {
+        CHECK(host == "game.example");
+        if (++lookups < 3) return false;
+        return Pinger::resolve("127.0.0.1", address, err);
+    });
+    CHECK(!p.set_target("game.example"));
+    CHECK(p.ping_once(1000) == -1);  // still unknown: a lost ping, as before
+    CHECK(p.ping_once(1000) >= 0);   // found
+    CHECK(p.ping_once(1000) >= 0);
+    CHECK(lookups == 3);             // and not looked up again
+}
+
+TEST(replace_file_keeps_the_old_file_when_it_fails) {
+    char dir[] = "/tmp/awdlg-files.XXXXXX";
+    REQUIRE(::mkdtemp(dir) != nullptr);
+    const std::string base = dir, path = base + "/new folder/config";
+    const auto contents = [&] {
+        std::ifstream in(path);
+        std::stringstream text;
+        text << in.rdbuf();
+        return text.str();
+    };
+    CHECK(awdl::replace_file(path, "one\n"));
+    CHECK(awdl::replace_file(path, "two\n"));
+    CHECK(contents() == "two\n");
+    if (::geteuid() != 0) {
+        ::chmod((base + "/new folder").c_str(), 0555);
+        CHECK(!awdl::replace_file(path, "three\n"));
+        CHECK(contents() == "two\n");
+        ::chmod((base + "/new folder").c_str(), 0755);
+    }
+    std::filesystem::remove_all(base);
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }

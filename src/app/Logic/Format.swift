@@ -24,9 +24,14 @@ enum Fmt {
         return v < 10 && oneDecimal != "10.0" ? "\(oneDecimal) ms" : String(format: "%.0f ms", v)
     }
 
+    // Whole seconds from 0 up; safe for any number (Int64() crashes on huge ones).
+    private static func wholeSeconds(_ secs: Double) -> Int64 {
+        secs.isFinite ? Int64(Swift.min(Swift.max(secs, 0), 1e15)) : 0
+    }
+
     // Whole units, rounded down: 59.6 s is "59s ago", 90 s is "1m ago".
     static func ago(_ secs: Double) -> String {
-        let s = secs.isFinite ? Int64(Swift.min(Swift.max(secs, 0), 1e15)) : 0
+        let s = wholeSeconds(secs)
         if s < 60 { return "\(s)s ago" }
         if s < 3600 { return "\(s / 60)m ago" }
         if s < 86400 { return "\(s / 3600)h ago" }
@@ -34,8 +39,8 @@ enum Fmt {
     }
 
     // "1h 05m", "4m 10s", "12s".
-    static func duration(_ secs: Int64) -> String {
-        let s = Swift.max(secs, 0)
+    static func duration(_ secs: Double) -> String {
+        let s = wholeSeconds(secs)
         if s >= 3600 { return String(format: "%lldh %02lldm", s / 3600, (s / 60) % 60) }
         if s >= 60 { return String(format: "%lldm %02llds", s / 60, s % 60) }
         return String(format: "%llds", s)

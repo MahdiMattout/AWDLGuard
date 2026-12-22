@@ -31,6 +31,7 @@ add_library(awdlcore STATIC
   src/core/pinger.cpp
   src/core/stats.cpp
   src/core/events.cpp
+  src/core/files.cpp
   src/core/games.cpp
   src/core/history.cpp
   src/core/netusage.cpp

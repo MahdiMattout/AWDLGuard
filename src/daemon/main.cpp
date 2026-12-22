@@ -4,6 +4,7 @@
 #include "awdl.hpp"
 #include "config.hpp"
 #include "events.hpp"
+#include "files.hpp"
 #include "games.hpp"
 #include "history.hpp"
 #include "ipc.hpp"
@@ -124,12 +125,12 @@ void Daemon::load_config() {
 }
 
 void Daemon::save_config() {
-    std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(opt_.config).parent_path(), ec);
-    std::ofstream out(opt_.config, std::ios::trunc);
-    std::lock_guard lk(m_);
-    out << awdl::serialize_config({guard_, target_});
-    if (!out) log("could not write config " + opt_.config);
+    std::string text;
+    {
+        std::lock_guard lk(m_);
+        text = awdl::serialize_config({guard_, target_});
+    }
+    if (!awdl::replace_file(opt_.config, text)) log("could not write config " + opt_.config);
 }
 
 // State files (game sessions) live next to the config file.
@@ -146,11 +147,12 @@ void Daemon::load_state() {
 }
 
 void Daemon::save_sessions() {
-    std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(opt_.config).parent_path(), ec);
-    std::ofstream out(state_file("sessions"), std::ios::trunc);
-    std::lock_guard lk(m_);
-    for (const auto& s : sessions_.finished()) out << awdl::serialize_session(s) << "\n";
+    std::string text;
+    {
+        std::lock_guard lk(m_);
+        for (const auto& s : sessions_.finished()) text += awdl::serialize_session(s) + "\n";
+    }
+    if (!awdl::replace_file(state_file("sessions"), text)) log("could not write " + state_file("sessions"));
 }
 
 void Daemon::enforce(const char* reason) {
@@ -240,10 +242,10 @@ void Daemon::ping_loop() {
         }
         if (dirty) {
             std::string err;
-            if (!pinger.set_target(target, &err)) log("cannot resolve " + target + ": " + err);
+            if (!pinger.set_target(target, &err)) log("cannot resolve " + target + " yet: " + err);
         }
 
-        const double rtt = pinger.has_target() ? pinger.ping_once(1000) : -1.0;
+        const double rtt = pinger.ping_once(1000);
         {
             std::lock_guard lk(m_);
             // Drop a sample that belongs to an old target, or that the Mac slept through.
@@ -455,6 +457,12 @@ int Daemon::run() {
     pinger.join();
     ::close(ls);
     ::unlink(opt_.socket.c_str());
+
+    // Games still running (a shutdown or an update) get their session recorded up to now.
+    if (!sessions_.active().empty()) {
+        sessions_.update({}, std::time(nullptr));
+        save_sessions();
+    }
 
     // Give AWDL back (AirDrop, Sidecar, ...) when the guard stops running.
     bool guard;
