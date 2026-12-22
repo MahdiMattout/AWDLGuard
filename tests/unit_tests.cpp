@@ -577,26 +577,17 @@ TEST(issue_49_macos_programs_are_not_games) {
     CHECK(!awdl::is_macos_program("/opt/homebrew/bin/moonlight"));
     CHECK(!awdl::is_macos_program(""));
 
-    // A running copy of /bin/sleep is listed under its own name, the original isn't.
-    char dir[] = "/tmp/awdlguard-procs-XXXXXX";
-    REQUIRE(::mkdtemp(dir) != nullptr);
-    const std::string copy = std::string(dir) + "/awdlg_issue49";
-    REQUIRE(std::system(("cp /bin/sleep " + copy).c_str()) == 0);
-    pid_t system_pid = 0, copy_pid = 0;
-    char arg[] = "30";
-    char sys_path[] = "/bin/sleep";
-    char* sys_argv[] = {sys_path, arg, nullptr};
-    char* copy_argv[] = {const_cast<char*>(copy.c_str()), arg, nullptr};
-    REQUIRE(::posix_spawn(&system_pid, sys_path, nullptr, nullptr, sys_argv, environ) == 0);
-    REQUIRE(::posix_spawn(&copy_pid, copy.c_str(), nullptr, nullptr, copy_argv, environ) == 0);
+    // While /bin/sleep runs it isn't listed; this program, which isn't macOS's, is. Don't
+    // use a temporary copy of a program here: deleting it while macOS is still checking its
+    // signature crashes syspolicyd, and after a few crashes no program on the Mac can start.
+    char path[] = "/bin/sleep", arg[] = "30";
+    char* argv[] = {path, arg, nullptr};
+    pid_t pid = 0;
+    REQUIRE(::posix_spawn(&pid, path, nullptr, nullptr, argv, environ) == 0);
     const auto names = awdl::running_process_names();
-    ::kill(system_pid, SIGKILL);
-    ::kill(copy_pid, SIGKILL);
-    ::waitpid(system_pid, nullptr, 0);
-    ::waitpid(copy_pid, nullptr, 0);
-    std::remove(copy.c_str());
-    ::rmdir(dir);
-    CHECK(std::find(names.begin(), names.end(), "awdlg_issue49") != names.end());
+    ::kill(pid, SIGKILL);
+    ::waitpid(pid, nullptr, 0);
+    CHECK(std::find(names.begin(), names.end(), "unit_tests") != names.end());
     CHECK(std::find(names.begin(), names.end(), "sleep") == names.end());
 }
 
