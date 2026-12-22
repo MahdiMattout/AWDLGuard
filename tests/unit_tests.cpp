@@ -224,6 +224,35 @@ TEST(pinger_pings_loopback) {
     CHECK(best < 1000);
 }
 
+// #53: a ping in flight when the Mac slept was timed across the sleep.
+TEST(pinger_drops_a_ping_the_mac_slept_through) {
+    using namespace std::chrono_literals;
+    int reads = 0, sleep_at = 0;
+    const auto clock = [&] {
+        PingTime t = PingTime::now();
+        if (++reads > sleep_at) t.total += 17min;
+        return t;
+    };
+    const auto ping = [&](int sleep_after_reads, int timeout_ms) {
+        Pinger p(clock);
+        REQUIRE(p.set_target("127.0.0.1"));
+        reads = 0;
+        sleep_at = sleep_after_reads;
+        CHECK(p.ping_once(timeout_ms) == Pinger::kSlept);
+    };
+    ping(1, 1000);  // before waiting for the reply
+    ping(2, 1000);  // while waiting for it
+    ping(1, 0);     // no reply in time
+}
+
+TEST(ping_clocks_run_together_while_awake) {
+    const PingTime a = PingTime::now();
+    ::usleep(20'000);
+    const PingTime b = PingTime::now();
+    CHECK(b.awake - a.awake >= std::chrono::milliseconds(20));
+    CHECK(b.total - a.total >= std::chrono::milliseconds(20));
+}
+
 // ---- ipc --------------------------------------------------------------------
 
 TEST(ipc_socket_path_honours_env) {

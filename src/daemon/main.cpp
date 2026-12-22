@@ -295,7 +295,8 @@ void Daemon::ping_loop() {
         std::optional<awdl::AbResult> result;
         {
             std::lock_guard lk(m_);
-            if (!target_dirty_) {  // drop a sample that belongs to an old target
+            // Drop a sample that belongs to an old target, or that the Mac slept through.
+            if (!target_dirty_ && rtt != Pinger::kSlept) {
                 samples_.push_back(rtt);
                 if (samples_.size() > kMaxSamples) samples_.pop_front();
                 history_.add(rtt, std::time(nullptr));
