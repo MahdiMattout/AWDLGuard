@@ -2,7 +2,7 @@
 
 AWDLGuard stops the Wi-Fi lag spikes macOS causes during cloud gaming (GeForce NOW,
 Parsec, Moonlight…) and online games (League of Legends, …). It keeps AWDL off while
-you play, shows your live ping in the menu bar, and can measure how much ping it saves you.
+you play, and shows your live ping and how steady your connection is.
 
 AWDL (Apple Wireless Direct Link) is the Wi-Fi link behind AirDrop, AirPlay and
 Sidecar. To keep it ready, your Mac's Wi-Fi keeps briefly leaving your network to
