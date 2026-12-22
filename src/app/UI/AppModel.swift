@@ -27,6 +27,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var netEmptyText = "Measuring…"
     @Published private(set) var loginItemEnabled = false
     @Published private(set) var panelNotice: String?  // e.g. an Open at login failure, until the next try
+    @Published var updateActivity: String?  // while checking for or downloading an update
     private var notices = Notices()
     @Published var selectedTab: DashboardTab = .overview {
         didSet { if selectedTab == .apps { sampleNetUsage() } }

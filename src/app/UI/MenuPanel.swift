@@ -4,6 +4,7 @@ import SwiftUI
 struct PanelActions {
     var openDashboard: () -> Void
     var repair: () -> Void
+    var checkForUpdates: () -> Void
     var uninstall: () -> Void
 }
 
@@ -56,6 +57,9 @@ struct MenuPanel: View {
                 Button("Set", action: setTarget).controlSize(.small)
             }
 
+            if let activity = model.updateActivity {
+                Text(activity).font(.system(size: 11)).foregroundColor(.secondary)
+            }
             if let notice = model.panelNotice ?? info.error {
                 Text(notice).font(.system(size: 11)).foregroundColor(Color(nsColor: .systemOrange))
                     .fixedSize(horizontal: false, vertical: true)
@@ -74,6 +78,7 @@ struct MenuPanel: View {
                 Menu {
                     Button("Open Dashboard", action: actions.openDashboard)
                     Divider()
+                    Button("Check for Updates…", action: actions.checkForUpdates).disabled(model.updateActivity != nil)
                     Button("Uninstall AWDLGuard…", action: actions.uninstall)
                     Divider()
                     Text("AWDLGuard \(AppModel.appVersion)")

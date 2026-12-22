@@ -24,7 +24,7 @@ Keeps AWDL off while you play, so cloud gaming and online games stop getting the
 
 ## Update
 
-Download the new package and open it the same way. It replaces the old version; your settings and history stay.
+Menu bar icon → **⋯** → **Check for Updates…**, then click **Update** and follow the installer. Your settings and history stay. From version 0.5.0 or older, which don't have this button, download the package below and open it as described above.
 
 ## Uninstall
 
