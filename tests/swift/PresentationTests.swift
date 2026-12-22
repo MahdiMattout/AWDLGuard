@@ -145,7 +145,6 @@ func registerGoldenTests(_ t: Tests, _ fx: Fixtures) {
                 "pill": styled(p.pill, fx), "guard_on": p.guardOn, "guard_enabled": p.guardEnabled,
                 "awdl": styled(p.awdl, fx), "blocks": fx.clean(p.blocks), "uptime": p.uptime, "now": p.now,
                 "avg": p.avg, "jitter": p.jitter, "max": p.max, "loss": styled(p.loss, fx), "error": p.error,
-                "target": p.target,
             ], fx.golden("panel", name), "panel.\(name)")
         }
     }

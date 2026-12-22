@@ -36,7 +36,6 @@ struct PanelInfo {
     var now = "—", avg = "—", jitter = "—", max = "—"
     var loss = Styled("—")
     var error: String?
-    var target = ""
 
     init(status st: DaemonStatus?, now clock: Double) {
         guard let st else {
@@ -69,7 +68,6 @@ struct PanelInfo {
         loss = Styled(Fmt.percent(l, decimals: 0), l > 0 ? .red : .label)
 
         error = nonEmpty(st.commandError) ?? nonEmpty(st.error)
-        target = st.target ?? ""
     }
 }
 
@@ -246,7 +244,7 @@ struct LatencyInfo {
         let l = summary.map { $0.loss ?? 0 } ?? -1
         loss = Styled(Fmt.percent(l, decimals: 1), l > 0 ? .red : .label)
         spikes = summary.map { Fmt.count($0.spikes) } ?? "—"
-        let target = status?.target ?? "your ping target"
+        let target = status?.target ?? "an internet server"
         caption = "Pinging \(target) once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms "
             + "above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the "
             + "p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes."
@@ -385,7 +383,7 @@ struct PingSavedResults {
         if latest == nil {
             headline = "No test yet. Pick a length and press Run Test."
         } else if (a?.n ?? 0) - (a?.lost ?? 0) < 2 || (b?.n ?? 0) - (b?.lost ?? 0) < 2 {
-            headline = "The last test didn't collect enough probes. Check the ping target and try again."
+            headline = "The last test didn't collect enough probes. Check your internet connection and try again."
         } else {
             let p95 = (a?.p95 ?? 0) - (b?.p95 ?? 0)
             let spikes = (a?.spikes ?? 0) - (b?.spikes ?? 0)

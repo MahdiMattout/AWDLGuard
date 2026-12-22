@@ -260,7 +260,7 @@
     "offline" : {
       "0" : {
         "avg" : "—",
-        "caption" : "Pinging your ping target once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "caption" : "Pinging an internet server once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -274,7 +274,7 @@
       },
       "1" : {
         "avg" : "—",
-        "caption" : "Pinging your ping target once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "caption" : "Pinging an internet server once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -288,7 +288,7 @@
       },
       "2" : {
         "avg" : "—",
-        "caption" : "Pinging your ping target once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
+        "caption" : "Pinging an internet server once a second. p95: 95% of probes were at least this fast. A spike is a probe more than 30 ms above the median; AWDL's channel hopping typically shows up as regular spikes. The shaded band reaches the p95 of each minute, red bars are lost probes and orange dots mark minutes with spikes.",
         "jitter" : "—",
         "loss" : [
           "—",
@@ -662,7 +662,6 @@
         "AWDL ACTIVE",
         "orange"
       ],
-      "target" : "1.1.1.1",
       "uptime" : "23h 59m 59s"
     },
     "active_nosummary" : {
@@ -686,7 +685,6 @@
         "AWDL ACTIVE",
         "orange"
       ],
-      "target" : "1.1.1.1",
       "uptime" : "0h 00m 00s"
     },
     "measuring_allow" : {
@@ -710,7 +708,6 @@
         "AWDL ACTIVE",
         "orange"
       ],
-      "target" : "1.1.1.1",
       "uptime" : "1h 06m 40s"
     },
     "measuring_block" : {
@@ -734,7 +731,6 @@
         "OFF",
         "secondary"
       ],
-      "target" : "1.1.1.1",
       "uptime" : "1h 06m 40s"
     },
     "missing" : {
@@ -758,7 +754,6 @@
         "PROTECTED",
         "green"
       ],
-      "target" : "bad host",
       "uptime" : "0h 00m 10s"
     },
     "off" : {
@@ -782,7 +777,6 @@
         "OFF",
         "secondary"
       ],
-      "target" : "1.1.1.1",
       "uptime" : "0h 02m 00s"
     },
     "off_down" : {
@@ -806,7 +800,6 @@
         "OFF",
         "secondary"
       ],
-      "target" : "1.1.1.1",
       "uptime" : "0h 00m 05s"
     },
     "offline" : {
@@ -830,7 +823,6 @@
         "NOT RUNNING",
         "orange"
       ],
-      "target" : "",
       "uptime" : "—"
     },
     "protected" : {
@@ -854,7 +846,6 @@
         "PROTECTED",
         "green"
       ],
-      "target" : "1.1.1.1",
       "uptime" : "1h 02m 05s"
     },
     "protected_games" : {
@@ -878,7 +869,6 @@
         "PROTECTED",
         "green"
       ],
-      "target" : "8.8.8.8",
       "uptime" : "0h 00m 59s"
     }
   },
@@ -1014,7 +1004,7 @@
           ]
         ]
       ],
-      "headline" : "The last test didn't collect enough probes. Check the ping target and try again.",
+      "headline" : "The last test didn't collect enough probes. Check your internet connection and try again.",
       "rows" : [
         {
           "_color.saved" : "green",
