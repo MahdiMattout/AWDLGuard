@@ -1,43 +1,27 @@
 #include "stats.hpp"
 
+#include "json.hpp"
+
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 
 namespace awdl {
 
 LatencyStats compute_stats(const std::deque<double>& samples, std::size_t window) {
     LatencyStats s;
-    const std::size_t n = std::min(samples.size(), window);
-    double sum = 0, jitter_sum = 0, prev = -1;
-    std::size_t ok = 0, lost = 0, jitter_n = 0;
-    for (std::size_t i = samples.size() - n; i < samples.size(); ++i) {
-        const double v = samples[i];
-        if (v < 0) {
-            ++lost;
-            prev = -1;
-            continue;
-        }
-        ++ok;
-        sum += v;
-        s.min = (s.min < 0) ? v : std::min(s.min, v);
-        s.max = std::max(s.max, v);
-        if (prev >= 0) {
-            jitter_sum += std::fabs(v - prev);
-            ++jitter_n;
-        }
-        prev = v;
-    }
-    if (!samples.empty()) s.last = samples.back();
-    if (ok) s.avg = sum / static_cast<double>(ok);
-    if (jitter_n) s.jitter = jitter_sum / static_cast<double>(jitter_n);
-    if (n) s.loss = 100.0 * static_cast<double>(lost) / static_cast<double>(n);
+    if (samples.empty()) return s;
+    s.last = samples.back();
+
+    const std::vector<double> recent(samples.end() - static_cast<std::ptrdiff_t>(std::min(samples.size(), window)), samples.end());
+    const LatencySummary summary = summarize(recent);
+    s.avg = summary.avg;
+    s.max = summary.max;
+    s.jitter = summary.jitter;
+    s.loss = summary.loss;
+    for (const double v : recent)
+        if (v >= 0) s.min = s.min < 0 ? v : std::min(s.min, v);
     return s;
 }
-
-}  // namespace awdl
-
-namespace awdl {
 
 double percentile(std::vector<double> values, double p) {
     if (values.empty()) return -1;
@@ -81,12 +65,12 @@ LatencySummary summarize(const std::vector<double>& samples) {
 }
 
 std::string to_json(const LatencySummary& s) {
-    char buf[256];
-    std::snprintf(buf, sizeof buf,
-                  "{\"n\":%zu,\"lost\":%zu,\"avg\":%.2f,\"p50\":%.2f,\"p95\":%.2f,\"max\":%.2f,"
-                  "\"jitter\":%.2f,\"loss\":%.4f,\"spikes\":%zu}",  // loss: 1 probe in a day is 0.0012%
-                  s.n, s.lost, s.avg, s.p50, s.p95, s.max, s.jitter, s.loss, s.spikes);
-    return buf;
+    return JsonObject()
+        .add("n", s.n).add("lost", s.lost)
+        .add("avg", s.avg).add("p50", s.p50).add("p95", s.p95).add("max", s.max).add("jitter", s.jitter)
+        .add("loss", s.loss, 4)  // one ping in a day is 0.0012%
+        .add("spikes", s.spikes)
+        .str();
 }
 
 }  // namespace awdl

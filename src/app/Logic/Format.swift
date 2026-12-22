@@ -15,6 +15,9 @@ struct Styled: Equatable {
     }
 }
 
+// nil for a missing or an empty text.
+func nonEmpty(_ s: String?) -> String? { (s ?? "").isEmpty ? nil : s }
+
 enum Fmt {
     // "12 ms", "3.4 ms"; "—" when missing or negative.
     static func ms(_ v: Double?) -> String {

@@ -13,10 +13,18 @@ app, see the [README](../README.md).
 When the daemon stops (or the guard is switched off) it brings `awdl0` back up, so
 AirDrop, Sidecar and Universal Control work again.
 
+The daemon's code:
+
+- `src/core/`: everything that can be tested without running the daemon: interface control,
+  pings, statistics, what gets recorded (`recorder`), saved files, and the replies (`replies`).
+- `src/daemon/`: `daemon` (the guard, the threads and the commands), `server` (the socket) and
+  `main` (the command line).
+
 The app's code:
 
 - `src/app/Logic/`: decoding the daemon's replies and working out what every screen
-  shows (texts, colours, which controls are enabled). No UI code, so it is tested.
+  shows (texts, colours, which controls are enabled), one file per screen. No UI code, so it
+  is tested.
 - `src/app/UI/`: the menu bar item, popover, dashboard window and alerts (AppKit), the
   panel and tabs (SwiftUI), the latency graphs (Swift Charts) and the tables (`NSTableView`,
   for right-aligned headers on macOS 13).

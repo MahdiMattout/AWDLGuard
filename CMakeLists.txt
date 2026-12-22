@@ -26,16 +26,19 @@ add_compile_definitions(AWDLGUARD_VERSION="${PROJECT_VERSION}")
 add_library(awdlcore STATIC
   src/core/awdl.cpp
   src/core/config.cpp
-  src/core/helper.cpp
-  src/core/ipc.cpp
-  src/core/pinger.cpp
-  src/core/stats.cpp
   src/core/events.cpp
   src/core/files.cpp
   src/core/games.cpp
+  src/core/helper.cpp
   src/core/history.cpp
+  src/core/ipc.cpp
+  src/core/json.cpp
   src/core/netusage.cpp
+  src/core/pinger.cpp
   src/core/procs.cpp
+  src/core/recorder.cpp
+  src/core/replies.cpp
+  src/core/stats.cpp
 )
 target_include_directories(awdlcore PUBLIC src/core)
 target_compile_options(awdlcore PRIVATE ${WARNINGS})
@@ -80,7 +83,12 @@ function(add_swift_executable name)
 endfunction()
 
 # Root daemon, run by launchd.
-add_executable(awdlguardd src/daemon/main.cpp)
+add_executable(awdlguardd
+  src/daemon/main.cpp
+  src/daemon/daemon.cpp
+  src/daemon/log.cpp
+  src/daemon/server.cpp
+)
 target_link_libraries(awdlguardd PRIVATE awdlcore)
 target_compile_options(awdlguardd PRIVATE ${WARNINGS})
 

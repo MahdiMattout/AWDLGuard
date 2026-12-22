@@ -4,6 +4,14 @@
 
 namespace awdl {
 
+std::time_t local_midnight(std::time_t now) {
+    std::tm tm{};
+    ::localtime_r(&now, &tm);
+    tm.tm_hour = tm.tm_min = tm.tm_sec = 0;
+    tm.tm_isdst = -1;  // midnight may be on the other side of a clock change
+    return std::mktime(&tm);
+}
+
 void EventLog::add(std::time_t t, std::string reason) {
     events_.push_back({t, std::move(reason)});
     ++total_;

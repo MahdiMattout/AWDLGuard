@@ -1,7 +1,10 @@
 #include "config.hpp"
 
+#include "files.hpp"
+
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 
 namespace awdl {
 
@@ -28,19 +31,11 @@ std::string serialize_config(const Config& c) {
     return std::string("guard=") + (c.guard ? "1" : "0") + "\n" + "target=" + c.target + "\n";
 }
 
-std::string json_escape(const std::string& s) {
-    std::string out;
-    for (const char c : s) {
-        switch (c) {
-            case '"': out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            default:
-                if (static_cast<unsigned char>(c) < 0x20) continue;
-                out += c;
-        }
-    }
-    return out;
+Config load_config(const std::string& path) {
+    std::ifstream in(path);
+    return parse_config(in);
 }
+
+bool save_config(const std::string& path, const Config& c) { return replace_file(path, serialize_config(c)); }
 
 }  // namespace awdl

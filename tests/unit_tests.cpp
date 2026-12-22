@@ -8,9 +8,11 @@
 #include "helper.hpp"
 #include "history.hpp"
 #include "ipc.hpp"
+#include "json.hpp"
 #include "netusage.hpp"
 #include "pinger.hpp"
 #include "procs.hpp"
+#include "replies.hpp"
 #include "stats.hpp"
 #include "test.hpp"
 
@@ -836,6 +838,66 @@ TEST(replace_file_keeps_the_old_file_when_it_fails) {
         ::chmod((base + "/new folder").c_str(), 0755);
     }
     std::filesystem::remove_all(base);
+}
+
+// ---- The daemon's replies ------------------------------------------------------
+
+TEST(json_object_writes_each_kind_of_value) {
+    CHECK(awdl::JsonObject().str() == "{}");
+    CHECK(awdl::JsonObject().add("a", true).add("b", 3).add("c", -1.0).add("d", 0.00125, 4).add("e", "x\"y").raw("f", "[1]").str() ==
+          "{\"a\":true,\"b\":3,\"c\":-1.00,\"d\":0.0013,\"e\":\"x\\\"y\",\"f\":[1]}");
+    CHECK(awdl::json_array(std::vector<int>{}, [](int i) { return std::to_string(i); }) == "[]");
+    CHECK(awdl::json_array(std::vector<int>{1, 2}, [](int i) { return std::to_string(i); }) == "[1,2]");
+}
+
+TEST(status_reply_is_complete) {
+    awdl::Recorder r;
+    r.games({"Roblox"}, 5000);
+    r.ping(10, 5000);
+    r.ping(-1, 5001);
+    r.ping(20.5, 5002);
+    r.blocked("interface event", 5003);
+    const auto reply = awdl::status_reply(
+        {.version = "9.9.9", .config = {false, "example.com"}, .interface_up = 0, .started = 4000, .error = "e\"1", .command_error = "c"}, r, 5010);
+    CHECK(reply ==
+          "{\"ok\":true,\"version\":\"9.9.9\",\"guard\":false,\"awdl\":\"down\",\"blocks\":1,\"last_block\":5003,\"uptime\":1010,"
+          "\"target\":\"example.com\",\"error\":\"e\\\"1\",\"command_error\":\"c\",\"blocks_today\":1,\"games\":[\"Roblox\"],"
+          "\"stats\":{\"last\":20.50,\"avg\":15.25,\"min\":10.00,\"max\":20.50,\"jitter\":-1.00,\"loss\":33.33},"
+          "\"samples\":[10.00,-1.00,20.50],"
+          "\"summary\":{\"n\":3,\"lost\":1,\"avg\":15.25,\"p50\":10.00,\"p95\":20.50,\"max\":20.50,\"jitter\":-1.00,\"loss\":33.3333,\"spikes\":0}}");
+}
+
+TEST(status_reply_covers_the_newest_two_minutes) {
+    awdl::Recorder r;
+    for (int i = 0; i < 400; ++i) r.ping(i < 340 ? 100 : 10, 6000 + i);
+    CHECK(r.recent_pings().size() == 300);
+    const auto reply = awdl::status_reply({}, r, 6400);
+    CHECK(reply.find("\"summary\":{\"n\":120,") != std::string::npos);
+    CHECK(reply.find("\"stats\":{\"last\":10.00,\"avg\":10.00,") != std::string::npos);  // the last minute
+    r.clear_recent_pings();
+    CHECK(awdl::status_reply({}, r, 6400).find("\"samples\":[],") != std::string::npos);
+}
+
+TEST(events_reply_has_the_newest_200) {
+    awdl::EventLog log;
+    for (int i = 0; i < 250; ++i) log.add(1'800'000'000 + i, i == 249 ? "periodic check" : "interface event");
+    const auto reply = awdl::events_reply(log, 1'800'000'300);
+    CHECK(reply.rfind("{\"ok\":true,\"total\":250,\"today\":", 0) == 0);
+    CHECK(reply.find("\"events\":[{\"t\":1800000050,\"reason\":\"interface event\"},") != std::string::npos);
+    CHECK(reply.ends_with("{\"t\":1800000249,\"reason\":\"periodic check\"}]}"));
+}
+
+TEST(midnight_is_found_on_days_when_the_clock_changes) {
+    const char* old = std::getenv("TZ");
+    const std::string saved = old ? old : "";
+    ::setenv("TZ", "Europe/Berlin", 1);
+    ::tzset();
+    CHECK(awdl::local_midnight(1774789200) == 1774738800);  // 29 Mar 2026 15:00 CEST -> 00:00 CET, an hour less in between
+    CHECK(awdl::local_midnight(1792936800) == 1792879200);  // 25 Oct 2026 15:00 CET -> 00:00 CEST, an hour more
+    CHECK(awdl::local_midnight(1774738800) == 1774738800);  // midnight itself
+    if (old) ::setenv("TZ", saved.c_str(), 1);
+    else ::unsetenv("TZ");
+    ::tzset();
 }
 
 int main(int argc, char** argv) { return t::run_all(argc, argv); }
