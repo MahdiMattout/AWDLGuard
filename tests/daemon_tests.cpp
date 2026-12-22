@@ -571,4 +571,68 @@ TEST(probe_shows_the_interface_and_five_pings) {
     CHECK(run_daemon({"--probe", "no-such-host.invalid"}).first == 1);
 }
 
+// ---- Bugs found by that review ------------------------------------------------
+
+TEST(unanswered_pings_are_reported_as_lost) {
+    Fixture f;
+    write_file(f.dir.file("config"), "guard=0\ntarget=127.0.0.2\n");  // loopback, but nothing answers
+    REQUIRE(f.daemon.start());
+    const auto st = wait_for(f.daemon, "STATUS", [](const std::string& r) { return num(field(section(r, "summary"), "n")) >= 2; }, 8000);
+    CHECK(samples(st).rfind("-1.00,-1.00", 0) == 0);
+    CHECK(field(section(st, "stats"), "last") == "-1.00");
+    CHECK(num(field(section(st, "summary"), "loss")) == 100);
+    CHECK(num(field(section(f.daemon.send("HISTORY"), "last_hour"), "loss")) == 100);
+}
+
+TEST(new_target_starts_a_new_graph) {
+    Fixture f;
+    write_file(f.dir.file("config"), "guard=0\ntarget=127.0.0.1\n");
+    REQUIRE(f.daemon.start());
+    wait_for(f.daemon, "STATUS", [](const std::string& r) { return num(field(section(r, "summary"), "n")) >= 3; }, 8000);
+    f.daemon.send("TARGET 127.0.0.2");
+    const auto st = wait_for(f.daemon, "STATUS", [](const std::string& r) { return samples(r).rfind("-1", 0) == 0; }, 6000);
+    CHECK(samples(st).rfind("-1", 0) == 0);  // no ping to the old target is left
+    CHECK(num(field(section(st, "summary"), "n")) < 3);
+}
+
+// The Mac is shut down, or AWDLGuard updated, in the middle of a game.
+TEST(game_still_running_when_the_daemon_stops_is_recorded) {
+    ::setenv("AWDLGUARD_TEST_GAME", FAKE_GAME_NAME, 1);
+    Fixture f;
+    const bool started = f.daemon.start();
+    ::unsetenv("AWDLGUARD_TEST_GAME");
+    REQUIRE(started);
+    const pid_t game = spawn(FAKE_GAME_PATH, "30");
+    REQUIRE(game > 0);
+    wait_for(f.daemon, "GAMES", [](const std::string& r) {
+        return section(r, "active").find("\"Test Game\"") != std::string::npos;
+    }, 6000);
+    CHECK(f.daemon.stop() == 0);
+    ::kill(game, SIGKILL);
+    ::waitpid(game, nullptr, 0);
+
+    REQUIRE(f.daemon.start());
+    const auto sessions = section(f.daemon.send("GAMES"), "sessions");
+    CHECK(sessions.find("\"name\":\"Test Game\"") != std::string::npos);
+    CHECK(num(field(sessions, "end")) >= num(field(sessions, "start")));
+    CHECK(num(field(sessions, "start")) > 0);
+}
+
+// A power cut while saving must leave the old settings or the new ones, never an empty
+// file. A second name for the old file shows whether it was emptied or replaced.
+TEST(settings_are_replaced_not_emptied_and_rewritten) {
+    Fixture f;
+    const auto config = f.dir.file("config"), old = f.dir.file("old");
+    const std::string before = "guard=1\ntarget=127.0.0.1\n";
+    write_file(config, before);
+    REQUIRE(::link(config.c_str(), old.c_str()) == 0);
+    REQUIRE(f.daemon.start());
+    f.daemon.send("GUARD OFF");
+    CHECK(read_file(config) == "guard=0\ntarget=127.0.0.1\n");
+    CHECK(read_file(old) == before);
+    std::size_t files = 0;
+    for (const auto& e : std::filesystem::directory_iterator(f.dir.path)) files += e.path().filename().string().rfind("config", 0) == 0;
+    CHECK(files == 1);  // no temporary file left behind
+}
+
 int main(int argc, char** argv) { return t::run_all(argc, argv); }

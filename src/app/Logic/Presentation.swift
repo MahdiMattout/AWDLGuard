@@ -107,7 +107,7 @@ struct BlockedInfo {
         let last = (st.lastBlock ?? 0) > 0 ? Fmt.ago(now - (st.lastBlock ?? 0)) : nil
         let times = today == 0 ? "Not today" : today == 1 ? "Once today" : "\(today) times today"
         title = times + (last.map { today == 1 ? ", \($0)" : ", last \($0)" } ?? "")
-        detail = "\(total == 0 ? "None" : "\(total)") since AWDLGuard started \(Fmt.duration(st.uptime ?? 0)) ago."
+        detail = "\(total == 0 ? "None" : "\(total)") since AWDLGuard started \(Fmt.duration(Double(st.uptime ?? 0))) ago."
         short = "\(today)" + (last.map { " · last \($0)" } ?? "")
     }
 }
@@ -127,7 +127,7 @@ enum PlayingInfo {
                 return Row(name: name, detail: "Just started")
             }
             let average = Fmt.ms(s.summary?.avg)
-            let time = Fmt.duration(Int64(now - start))
+            let time = Fmt.duration(now - start)
             return Row(name: name, detail: average == "—" ? time : "\(time) · \(average) on average")
         }
     }
@@ -313,7 +313,7 @@ enum AppsInfo {
             let end = active ? now : (s.end ?? 0)
             return GameRow(id: i, active: active, name: s.name ?? "?", kind: kindTitle(s.kind ?? "game"),
                            start: active ? Styled("\(Fmt.clock(start)) · playing", .green) : Styled(Fmt.clock(start)),
-                           duration: Fmt.duration(Int64(end - start)), avg: Fmt.ms(s.summary?.avg),
+                           duration: Fmt.duration(end - start), avg: Fmt.ms(s.summary?.avg),
                            p95: Fmt.ms(s.summary?.p95), spikes: s.summary?.spikes.map(String.init) ?? "—",
                            blocks: String(s.blocks ?? 0))
         }

@@ -13,6 +13,8 @@
 
 namespace {
 
+constexpr size_t kTokenAt = 24;  // in the packet, after the ICMP header and the label
+
 uint16_t checksum(const uint8_t* data, size_t len) {
     uint32_t sum = 0;
     for (size_t i = 0; i + 1 < len; i += 2) sum += static_cast<uint32_t>(data[i] << 8 | data[i + 1]);
@@ -37,12 +39,15 @@ bool slept_between(const PingTime& a, const PingTime& b) {
 
 }  // namespace
 
+Pinger::Pinger(std::function<PingTime()> now, Resolver resolver) : now_(std::move(now)), resolver_(std::move(resolver)) {
+    ::arc4random_buf(token_, sizeof token_);
+}
+
 Pinger::~Pinger() {
     if (fd_ >= 0) ::close(fd_);
 }
 
-bool Pinger::set_target(const std::string& host, std::string* err) {
-    has_target_ = false;
+bool Pinger::resolve(const std::string& host, sockaddr_in& address, std::string* err) {
     addrinfo hints{};
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_DGRAM;
@@ -52,14 +57,20 @@ bool Pinger::set_target(const std::string& host, std::string* err) {
         if (err) *err = ::gai_strerror(rc);
         return false;
     }
-    std::memcpy(&addr_, res->ai_addr, sizeof addr_);
+    std::memcpy(&address, res->ai_addr, sizeof address);
     ::freeaddrinfo(res);
-    ident_ = static_cast<uint16_t>(::getpid() & 0xffff);
-    has_target_ = true;
     return true;
 }
 
+bool Pinger::set_target(const std::string& host, std::string* err) {
+    host_ = host;
+    has_target_ = resolver_(host_, addr_, err);
+    return has_target_;
+}
+
 double Pinger::ping_once(int timeout_ms) {
+    // The Mac may have started before its network: keep trying to look the target up.
+    if (!has_target_ && !host_.empty()) set_target(std::string(host_));
     if (!has_target_) return -1;
     if (fd_ < 0) {
         fd_ = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP);
@@ -70,10 +81,11 @@ double Pinger::ping_once(int timeout_ms) {
     uint8_t pkt[64] = {};
     pkt[0] = ICMP_ECHO;  // type
     pkt[1] = 0;          // code
-    const uint16_t nid = htons(ident_), nseq = htons(seq);
-    std::memcpy(pkt + 4, &nid, 2);
+    const uint16_t ident = htons(static_cast<uint16_t>(::getpid() & 0xffff)), nseq = htons(seq);
+    std::memcpy(pkt + 4, &ident, 2);
     std::memcpy(pkt + 6, &nseq, 2);
     std::memcpy(pkt + 8, "AWDLGuard-probe", 15);
+    std::memcpy(pkt + kTokenAt, token_, sizeof token_);
     const uint16_t ck = checksum(pkt, sizeof pkt);
     std::memcpy(pkt + 2, &ck, 2);
 
@@ -96,15 +108,17 @@ double Pinger::ping_once(int timeout_ms) {
         // macOS hands back the IP header on ICMP datagram sockets; skip it.
         size_t off = 0;
         if ((buf[0] >> 4) == 4) off = static_cast<size_t>(buf[0] & 0x0f) * 4;
-        if (static_cast<size_t>(n) < off + 8) continue;
+        if (static_cast<size_t>(n) < off + kTokenAt + sizeof token_) continue;
         const uint8_t* icmp = buf + off;
         uint16_t rseq;
         std::memcpy(&rseq, icmp + 6, 2);
-        if (icmp[0] == ICMP_ECHOREPLY && ntohs(rseq) == seq) {
+        // macOS delivers the replies to every program's pings here.
+        const bool ours = std::memcmp(icmp + kTokenAt, token_, sizeof token_) == 0;
+        if (icmp[0] == ICMP_ECHOREPLY && ntohs(rseq) == seq && ours) {
             const PingTime got = now_();
             if (slept_between(sent, got)) return kSlept;
             return std::chrono::duration<double, std::milli>(got.awake - sent.awake).count();
         }
-        // Stale reply from an earlier, timed-out probe: keep waiting.
+        // Not ours, or a late reply to an earlier ping: keep waiting.
     }
 }

@@ -104,6 +104,21 @@ std::string serialize_session(const GameSession& s) {
     return buf + s.name;  // name last: it may contain spaces
 }
 
+namespace {
+
+// Whether a session read from disk can be one, and can be shown: the app rejects a
+// whole list over one name that isn't text or one number out of range.
+bool plausible(const GameSession& s) {
+    constexpr long long kLatest = 100'000'000'000;  // the year 5138
+    constexpr std::uint64_t kMost = 1'000'000'000;   // pings: 30 years of them
+    const auto& m = s.summary;
+    const bool text = !s.name.empty() && std::all_of(s.name.begin(), s.name.end(), [](char c) { return c >= ' ' && c <= '~'; });
+    const bool times = s.start >= 0 && s.start <= kLatest && s.end >= 0 && s.end <= kLatest;
+    return text && times && s.blocks <= kMost && m.n <= kMost && m.lost <= m.n && m.spikes <= m.n;
+}
+
+}  // namespace
+
 std::optional<GameSession> parse_session(const std::string& line) {
     std::istringstream in(line);
     std::string tag;
@@ -115,7 +130,7 @@ std::optional<GameSession> parse_session(const std::string& line) {
         return std::nullopt;
     in.get();  // the single space before the name
     std::getline(in, s.name);
-    if (s.name.empty()) return std::nullopt;
+    if (!plausible(s)) return std::nullopt;
     return s;
 }
 
