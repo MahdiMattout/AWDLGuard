@@ -282,7 +282,7 @@ struct ActivityTab: View {
         TabPage {
             HStack(spacing: 10) {
                 StatCard("Blocked today", info.today)
-                StatCard("Blocked since the helper started", info.total)
+                StatCard("Blocked since AWDLGuard started", info.total)
                 StatCard("Last blocked", info.last)
             }
 

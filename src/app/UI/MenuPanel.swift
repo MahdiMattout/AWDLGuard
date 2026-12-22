@@ -3,7 +3,7 @@ import SwiftUI
 
 struct PanelActions {
     var openDashboard: () -> Void
-    var installHelper: () -> Void
+    var repair: () -> Void
     var uninstall: () -> Void
 }
 
@@ -24,7 +24,7 @@ struct MenuPanel: View {
                 Text(info.pill).font(.system(size: 11, weight: .semibold))
             }
 
-            if let banner = model.helperBanner { HelperBannerView(banner: banner, action: actions.installHelper) }
+            if let banner = model.helperBanner { HelperBannerView(banner: banner, action: actions.repair) }
 
             row("Block AWDL") {
                 Toggle("Block AWDL", isOn: Binding(get: { info.guardOn },
@@ -33,7 +33,7 @@ struct MenuPanel: View {
             }
             row("awdl0 interface") { Text(info.awdl).font(.system(size: 12, weight: .medium)) }
             row("Re-enables blocked") { Text(info.blocks).font(.system(size: 12, weight: .medium)).monospacedDigit() }
-            row("Daemon uptime") { Text(info.uptime).font(.system(size: 12)).monospacedDigit().foregroundColor(.secondary) }
+            row("Running for") { Text(info.uptime).font(.system(size: 12)).monospacedDigit().foregroundColor(.secondary) }
 
             Divider()
 
@@ -74,7 +74,6 @@ struct MenuPanel: View {
                 Menu {
                     Button("Open Dashboard", action: actions.openDashboard)
                     Divider()
-                    Button("Reinstall Helper…", action: actions.installHelper)
                     Button("Uninstall AWDLGuard…", action: actions.uninstall)
                     Divider()
                     Text("AWDLGuard \(AppModel.appVersion)")

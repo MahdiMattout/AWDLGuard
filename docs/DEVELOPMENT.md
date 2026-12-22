@@ -52,12 +52,16 @@ to `/usr/local/libexec/awdlguardd` and the plist to
 `/Library/LaunchDaemons/local.awdlguard.daemon.plist`, clears the download quarantine
 flag on both, and starts the job. Besides `postinstall`, the app runs it through the
 macOS administrator prompt when the helper is missing, stopped or a different version
-(**Install**, **Restart** or **Update Helper**, and **⋯ → Reinstall Helper…**).
+(**Repair…** in the panel and dashboard). On screen the helper is only ever "AWDLGuard"
+or its "background service": users don't install it separately.
+
+Only one copy of the app runs: a second one opens the first one's dashboard and quits,
+unless it has its own `AWDLGUARD_SOCKET`.
 
 **⋯ → Uninstall AWDLGuard…** removes the app's Open at login entry, then runs
 `uninstall-awdlguard.sh` through the administrator prompt: it removes the helper, its
 settings and history, the log, the installer's receipt and the app, turns AWDL back on,
-and the app quits. It refuses to delete a folder that isn't an AWDLGuard app.
+and quits every running copy. It refuses to delete a folder that isn't an AWDLGuard app.
 
 ## Build
 

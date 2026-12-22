@@ -45,7 +45,7 @@
         },
         {
           "time" : "<clock>",
-          "what" : "AWDL was on when the helper started; switched it off"
+          "what" : "AWDL was on when AWDLGuard started; switched it off"
         }
       ],
       "today" : "3",
@@ -186,28 +186,28 @@
   },
   "banner" : {
     "not_installed|" : {
-      "button" : "Install Helper…",
-      "text" : "The AWDLGuard helper isn't installed. It runs in the background as root and keeps AWDL turned off."
+      "button" : "Repair…",
+      "text" : "AWDLGuard isn't fully installed, so AWDL isn't being blocked."
     },
     "not_installed|0.2.0" : {
-      "button" : "Install Helper…",
-      "text" : "The AWDLGuard helper isn't installed. It runs in the background as root and keeps AWDL turned off."
+      "button" : "Repair…",
+      "text" : "AWDLGuard isn't fully installed, so AWDL isn't being blocked."
     },
     "not_running|" : {
-      "button" : "Restart Helper…",
-      "text" : "The helper is installed but not running."
+      "button" : "Repair…",
+      "text" : "AWDLGuard's background service has stopped, so AWDL isn't being blocked."
     },
     "not_running|0.2.0" : {
-      "button" : "Restart Helper…",
-      "text" : "The helper is installed but not running."
+      "button" : "Repair…",
+      "text" : "AWDLGuard's background service has stopped, so AWDL isn't being blocked."
     },
     "outdated|" : {
-      "button" : "Update Helper…",
-      "text" : "The helper (0.1) doesn't match this app ()."
+      "button" : "Repair…",
+      "text" : "AWDLGuard didn't finish updating: its background service is version 0.1, the app is ."
     },
     "outdated|0.2.0" : {
-      "button" : "Update Helper…",
-      "text" : "The helper (0.2.0) doesn't match this app ()."
+      "button" : "Repair…",
+      "text" : "AWDLGuard didn't finish updating: its background service is version 0.2.0, the app is ."
     },
     "ready|" : null,
     "ready|0.2.0" : null
@@ -455,7 +455,7 @@
       "now" : "—",
       "p95" : "—",
       "shield_tone" : "green",
-      "subline" : "AWDL is off. 0 re-enables blocked today, 0 since the helper started 10s ago."
+      "subline" : "AWDL is off. 0 re-enables blocked today, 0 since AWDLGuard started 10s ago."
     },
     "off" : {
       "avg" : "25 ms",
@@ -510,7 +510,7 @@
       "guard_enabled" : false,
       "guard_on" : false,
       "headline" : [
-        "Helper offline",
+        "Not running",
         "orange"
       ],
       "jitter" : "—",
@@ -521,7 +521,7 @@
       "now" : "—",
       "p95" : "—",
       "shield_tone" : "orange",
-      "subline" : "The background helper isn't responding. Use the menu bar icon to install or update it."
+      "subline" : "AWDLGuard's background service isn't responding. Click the menu bar icon to repair it."
     },
     "protected" : {
       "avg" : "9.9 ms",
@@ -543,7 +543,7 @@
       "now" : "12 ms",
       "p95" : "30 ms",
       "shield_tone" : "green",
-      "subline" : "AWDL is off. 1 re-enable blocked today, 3 since the helper started 1h 02m ago."
+      "subline" : "AWDL is off. 1 re-enable blocked today, 3 since AWDLGuard started 1h 02m ago."
     },
     "protected_games" : {
       "avg" : "3.5 ms",
@@ -565,7 +565,7 @@
       "now" : "9.9 ms",
       "p95" : "10 ms",
       "shield_tone" : "green",
-      "subline" : "AWDL is off. 2 re-enables blocked today, 7 since the helper started 59s ago."
+      "subline" : "AWDL is off. 2 re-enables blocked today, 7 since AWDLGuard started 59s ago."
     }
   },
   "overview_results" : {
@@ -827,7 +827,7 @@
       "max" : "—",
       "now" : "—",
       "pill" : [
-        "HELPER OFFLINE",
+        "NOT RUNNING",
         "orange"
       ],
       "target" : "",
@@ -1672,7 +1672,7 @@
     "offline" : {
       "cancel_hidden" : true,
       "length_enabled" : false,
-      "phase" : "Helper offline",
+      "phase" : "Not running",
       "progress" : 0,
       "progress_hidden" : true,
       "run_enabled" : false,

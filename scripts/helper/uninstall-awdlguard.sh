@@ -50,3 +50,9 @@ if [[ -e "$APP" ]] && ! rm -rf "$APP"; then
   exit 1
 fi
 echo "AWDLGuard uninstalled"
+
+# Quit every running copy, not just the one that started this: a leftover copy would sit
+# in the menu bar with nothing to control. Last, because one of them may be running this.
+if [[ -z "$PREFIX" ]]; then
+  pkill -x AWDLGuard 2>/dev/null || true
+fi

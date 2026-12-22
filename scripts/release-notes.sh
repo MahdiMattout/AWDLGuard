@@ -20,15 +20,15 @@ Keeps AWDL off while you play, so cloud gaming and online games stop getting the
 
 1. Download **$NAME** below and open it. The first time, macOS says it can't check it for malware: click **Done**.
 2. Open **System Settings → Privacy & Security**, scroll down to the message about $NAME and click **Open Anyway**, then confirm with your password. You only do this once.
-3. The installer opens: click **Continue**, then **Install**, and enter your password. It installs AWDLGuard and its background helper, which keeps AWDL off and starts at every boot, then opens AWDLGuard in the menu bar.
+3. The installer opens: click **Continue**, then **Install**, and enter your password. It installs AWDLGuard, including the background service that keeps AWDL off and starts at every boot, then opens it in the menu bar.
 
 ## Update
 
-Download the new package and open it the same way. It replaces AWDLGuard and its helper; your settings and history stay.
+Download the new package and open it the same way. It replaces the old version; your settings and history stay.
 
 ## Uninstall
 
-Menu bar icon → **⋯** → **Uninstall AWDLGuard…**, then enter your password. This removes AWDLGuard, its helper and its settings, and turns AWDL back on.
+Menu bar icon → **⋯** → **Uninstall AWDLGuard…**, then enter your password. This removes AWDLGuard with its settings and history, and turns AWDL back on.
 
 SHA-256 of $NAME: \`$SUM\`
 NOTES

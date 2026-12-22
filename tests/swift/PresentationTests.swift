@@ -288,7 +288,7 @@ func registerRegressionTests(_ t: Tests) {
     }
 
     t.add("issue_11_run_test_needs_a_helper_with_ab_tests") {
-        let tooOld = "This helper is too old for A/B tests: see the notice above to update it."
+        let tooOld = "AWDLGuard has to finish updating before it can run A/B tests: see the notice above."
         guard let old = status() else { return t.check(false, "old helper STATUS did not decode") }
         let p = PingSavedControls(status: old)
         t.expect(p.runEnabled, false)
@@ -337,35 +337,42 @@ func registerRegressionTests(_ t: Tests) {
         t.expect(notices.app, nil)
     }
 
-    t.add("issue_17_launch_prompt_matches_the_helper_state") {
-        let prompt = { (state: HelperState, version: String, dmg: Bool) in
-            HelperPrompt.make(state: state, daemonVersion: version, appVersion: "0.4.0", fromDiskImage: dmg) }
-        // The bug: installed but stopped was offered as a fresh install.
-        let stopped = prompt(.notRunning, "", false)
-        t.expect(stopped?.title, "Restart the AWDLGuard helper?")
-        t.expect(stopped?.text, "The AWDLGuard helper is installed but not running, so AWDL isn't being kept off. "
-                 + "Restarting it needs your administrator password.")
-        t.expect(stopped?.button, "Restart Helper")
+    // The package installs everything, so whatever is broken gets the same single fix.
+    t.add("issue_17_55_launch_prompt_says_what_is_wrong_and_offers_repair") {
+        let prompt = { (state: HelperState, version: String, elsewhere: Bool) in
+            HelperPrompt.make(state: state, daemonVersion: version, appVersion: "0.4.0", fromDiskImage: elsewhere) }
+        let password = " Repairing it needs your administrator password."
+        t.expect(prompt(.notInstalled, "", false)?.text, "AWDLGuard isn't fully installed, so AWDL isn't being blocked." + password)
+        t.expect(prompt(.notRunning, "", false)?.text,
+                 "AWDLGuard's background service has stopped, so AWDL isn't being blocked." + password)
+        t.expect(prompt(.outdated, "", false)?.text,
+                 "AWDLGuard didn't finish updating: its background service is version 0.1, the app is 0.4.0." + password)
+        t.expect(prompt(.outdated, "0.3.0", false)?.text,
+                 "AWDLGuard didn't finish updating: its background service is version 0.3.0, the app is 0.4.0." + password)
+        for state in [HelperState.notInstalled, .notRunning, .outdated] {
+            t.expect(prompt(state, "", false)?.title, "Repair AWDLGuard?")
+            t.expect(prompt(state, "", false)?.button, "Repair")
+        }
 
-        // Unchanged prompts.
-        t.expect(prompt(.notInstalled, "", false)?.title, "Install the AWDLGuard helper?")
-        t.expect(prompt(.notInstalled, "", false)?.text,
-                 "AWDLGuard needs a small background helper that runs as root to keep AWDL (awdl0) turned off. "
-                 + "Installing it needs your administrator password.\n\nWhile the helper runs, AirDrop, AirPlay to Mac, "
-                 + "Sidecar and Universal Control are unavailable. You can switch the guard off at any time.")
-        t.expect(prompt(.notInstalled, "", false)?.button, "Install Helper")
-        t.expect(prompt(.outdated, "", false)?.title, "Update the AWDLGuard helper?")
-        t.expect(prompt(.outdated, "", false)?.text, "The background helper (0.1) doesn't match this version of the app "
-                 + "(0.4.0). Updating needs your administrator password.")
-        t.expect(prompt(.outdated, "0.3.0", false)?.text, "The background helper (0.3.0) doesn't match this version of the app "
-                 + "(0.4.0). Updating needs your administrator password.")
-        t.expect(prompt(.outdated, "", false)?.button, "Update Helper")
-        let dmg = prompt(.notRunning, "", true)
-        t.expect(dmg?.title, "Move AWDLGuard to Applications")
-        t.expect(dmg?.text, "Drag AWDLGuard from the disk image into your Applications folder, then open it from there. "
-                 + "It will offer to install its helper.")
-        t.check(dmg?.button == nil, "only OK while running from the disk image")
+        let elsewhere = prompt(.notRunning, "", true)
+        t.expect(elsewhere?.title, "Install AWDLGuard first")
+        t.expect(elsewhere?.text, "Install AWDLGuard with its installer package, then open it from Applications.")
+        t.check(elsewhere?.button == nil, "only OK while running from a disk image")
         t.check(prompt(.ready, "0.4.0", false) == nil && prompt(.ready, "0.4.0", true) == nil, "no prompt when ready")
+    }
+
+    t.add("issue_55_only_the_first_copy_keeps_running") {
+        let at = { (s: Double) in Date(timeIntervalSince1970: s) }
+        let first = RunningCopy(pid: 900, launched: at(100)), second = RunningCopy(pid: 20, launched: at(115))
+        t.expect(second.older(among: [first]), first)
+        t.check(first.older(among: [second]) == nil, "the first copy stays")
+        t.check(first.older(among: []) == nil, "a single copy stays")
+        // Without a launch time (started from a terminal), or at the same time, the lower pid stays.
+        let a = RunningCopy(pid: 10, launched: nil), b = RunningCopy(pid: 11, launched: at(5))
+        t.expect(b.older(among: [a]), a)
+        t.check(a.older(among: [b]) == nil, "exactly one of the two stays")
+        t.check(RunningCopy(pid: 1, launched: at(5)).older(among: [RunningCopy(pid: 2, launched: at(5))]) == nil, "same time")
+        t.expect(RunningCopy(pid: 30, launched: at(9)).older(among: [second, first, b]), b)
     }
 
     t.add("issue_37_ab_test_end_is_seen_once") {

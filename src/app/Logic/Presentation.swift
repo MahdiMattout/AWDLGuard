@@ -40,7 +40,7 @@ struct PanelInfo {
 
     init(status st: DaemonStatus?, now clock: Double) {
         guard let st else {
-            pill = Styled("HELPER OFFLINE", .orange)
+            pill = Styled("NOT RUNNING", .orange)
             return
         }
         let guardOn = st.guardOn ?? false
@@ -73,64 +73,61 @@ struct PanelInfo {
     }
 }
 
+// The notice shown while the background service (the helper) isn't in order. The
+// package installs it together with the app, so users only ever see "repair".
 struct HelperBanner: Equatable {
     var text: String
     var button: String?
 
     // nil when the helper is installed and current.
     static func make(state: HelperState, daemonVersion: String, appVersion: String, fromDiskImage: Bool) -> HelperBanner? {
-        if fromDiskImage && state != .ready {
-            return HelperBanner(text: "Drag AWDLGuard into your Applications folder, then open it from there to install the helper.")
+        if state == .ready { return nil }
+        if fromDiskImage {
+            return HelperBanner(text: "Install AWDLGuard with its installer package, then open it from Applications.")
         }
+        let text: String
         switch state {
-        case .notInstalled:
-            return HelperBanner(text: "The AWDLGuard helper isn't installed. It runs in the background as root and keeps AWDL turned off.",
-                                button: "Install Helper…")
+        case .notInstalled, .ready:
+            text = "AWDLGuard isn't fully installed, so AWDL isn't being blocked."
         case .notRunning:
-            return HelperBanner(text: "The helper is installed but not running.", button: "Restart Helper…")
+            text = "AWDLGuard's background service has stopped, so AWDL isn't being blocked."
         case .outdated:
-            let v = daemonVersion.isEmpty ? "0.1" : daemonVersion
-            return HelperBanner(text: "The helper (\(v)) doesn't match this app (\(appVersion)).", button: "Update Helper…")
-        case .ready:
-            return nil
+            text = "AWDLGuard didn't finish updating: its background service is version "
+                + "\(daemonVersion.isEmpty ? "0.1" : daemonVersion), the app is \(appVersion)."
         }
+        return HelperBanner(text: text, button: "Repair…")
     }
 }
 
-// The alert shown once at launch when the helper isn't ready (nil when it is).
-// `button` installs, restarts or updates the helper; without one the alert only has OK.
+// The same notice as an alert, shown once at launch (nil when all is well).
+// Without a `button` the alert only has OK.
 struct HelperPrompt: Equatable {
     var title: String
     var text: String
     var button: String?
 
     static func make(state: HelperState, daemonVersion: String, appVersion: String, fromDiskImage: Bool) -> HelperPrompt? {
-        if state == .ready { return nil }
-        if fromDiskImage {
-            return HelperPrompt(title: "Move AWDLGuard to Applications",
-                                text: "Drag AWDLGuard from the disk image into your Applications folder, then open it "
-                                    + "from there. It will offer to install its helper.")
-        }
-        switch state {
-        case .outdated:
-            let v = daemonVersion.isEmpty ? "0.1" : daemonVersion
-            return HelperPrompt(title: "Update the AWDLGuard helper?",
-                                text: "The background helper (\(v)) doesn't match this version of the app "
-                                    + "(\(appVersion)). Updating needs your administrator password.",
-                                button: "Update Helper")
-        case .notRunning:
-            return HelperPrompt(title: "Restart the AWDLGuard helper?",
-                                text: "The AWDLGuard helper is installed but not running, so AWDL isn't being kept off. "
-                                    + "Restarting it needs your administrator password.",
-                                button: "Restart Helper")
-        case .notInstalled, .ready:
-            return HelperPrompt(title: "Install the AWDLGuard helper?",
-                                text: "AWDLGuard needs a small background helper that runs as root to keep AWDL "
-                                    + "(awdl0) turned off. Installing it needs your administrator password.\n\n"
-                                    + "While the helper runs, AirDrop, AirPlay to Mac, Sidecar and Universal Control "
-                                    + "are unavailable. You can switch the guard off at any time.",
-                                button: "Install Helper")
-        }
+        guard let banner = HelperBanner.make(state: state, daemonVersion: daemonVersion, appVersion: appVersion,
+                                             fromDiskImage: fromDiskImage) else { return nil }
+        if banner.button == nil { return HelperPrompt(title: "Install AWDLGuard first", text: banner.text) }
+        return HelperPrompt(title: "Repair AWDLGuard?",
+                            text: banner.text + " Repairing it needs your administrator password.", button: "Repair")
+    }
+}
+
+// A running copy of AWDLGuard. Opened twice, only the copy started first stays.
+struct RunningCopy: Equatable {
+    var pid: Int32
+    var launched: Date?  // nil if it wasn't started by Finder, Spotlight, `open`…
+
+    // The copy that was here before this one, or nil if this one stays.
+    func older(among others: [RunningCopy]) -> RunningCopy? {
+        others.filter { $0.isOlder(than: self) }.min { $0.isOlder(than: $1) }
+    }
+
+    private func isOlder(than other: RunningCopy) -> Bool {
+        if let a = launched, let b = other.launched, a != b { return a < b }
+        return pid < other.pid
     }
 }
 
@@ -151,8 +148,8 @@ struct OverviewInfo {
         guard let st else {
             shieldSymbol = "exclamationmark.triangle.fill"
             shieldTone = .orange
-            headline = Styled("Helper offline", .orange)
-            subline = "The background helper isn't responding. Use the menu bar icon to install or update it."
+            headline = Styled("Not running", .orange)
+            subline = "AWDLGuard's background service isn't responding. Click the menu bar icon to repair it."
             return
         }
         let guardOn = st.guardOn ?? false
@@ -171,7 +168,7 @@ struct OverviewInfo {
         } else if guardOn && !up {
             (shieldSymbol, shieldTone) = ("checkmark.shield.fill", .green)
             headline = Styled("Protected")
-            subline = "AWDL is off. \(today) re-enable\(today == 1 ? "" : "s") blocked today, \(total) since the helper started \(Fmt.duration(st.uptime ?? 0)) ago."
+            subline = "AWDL is off. \(today) re-enable\(today == 1 ? "" : "s") blocked today, \(total) since AWDLGuard started \(Fmt.duration(st.uptime ?? 0)) ago."
         } else if guardOn {
             (shieldSymbol, shieldTone) = ("exclamationmark.shield.fill", .orange)
             headline = Styled("AWDL active", .orange)
@@ -268,7 +265,7 @@ struct PingSavedControls {
     var phase: String
 
     // Points at the helper notice the dashboard shows above the tabs.
-    static let helperTooOld = "This helper is too old for A/B tests: see the notice above to update it."
+    static let helperTooOld = "AWDLGuard has to finish updating before it can run A/B tests: see the notice above."
 
     init(status: DaemonStatus?) {
         let online = status != nil
@@ -290,7 +287,7 @@ struct PingSavedControls {
             phase = "\(phaseName == "allow" ? "Phase 1 of 2: AWDL allowed" : "Phase 2 of 2: AWDL blocked") · "
                 + "\(Fmt.duration(status?.abtest?.phaseRemaining ?? 0)) left"
         } else {
-            phase = online ? "" : "Helper offline"
+            phase = online ? "" : "Not running"
         }
         if let err = nonEmpty(status?.commandError) { phase = err }
         // Instead of the old helper's "unknown command", say what to do.
@@ -519,7 +516,7 @@ struct ActivityInfo {
         switch reason {
         case "interface event": return "Something turned AWDL on; switched it off right away"
         case "periodic check": return "Found AWDL on during the 2-second check; switched it off"
-        case "startup": return "AWDL was on when the helper started; switched it off"
+        case "startup": return "AWDL was on when AWDLGuard started; switched it off"
         case "guard enabled": return "Block AWDL was switched on"
         case "A/B test": return "A/B test: blocked phase started"
         default: return reason.hasPrefix("A/B test") ? "\(reason): switched AWDL off" : reason

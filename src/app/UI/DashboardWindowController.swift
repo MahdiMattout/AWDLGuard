@@ -11,7 +11,7 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate, NST
     private var netTimer: Timer?
     private var selection: AnyCancellable?
 
-    init(model: AppModel, installHelper: @escaping () -> Void) {
+    init(model: AppModel, repair: @escaping () -> Void) {
         self.model = model
         switcher = NSSegmentedControl(labels: DashboardTab.allCases.map(\.title), trackingMode: .selectOne,
                                       target: nil, action: nil)
@@ -26,7 +26,7 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate, NST
         switcher.segmentDistribution = .fillEqually
         selection = model.$selectedTab.sink { [weak self] tab in self?.switcher.selectedSegment = tab.rawValue }
 
-        let host = NSHostingController(rootView: DashboardView(installHelper: installHelper).environmentObject(model))
+        let host = NSHostingController(rootView: DashboardView(repair: repair).environmentObject(model))
         host.sizingOptions = []  // the window sets the size; the tabs stretch to fill it
         window.title = "AWDLGuard"
         window.isReleasedWhenClosed = false
@@ -110,13 +110,13 @@ final class DashboardWindowController: NSWindowController, NSWindowDelegate, NST
 
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
-    let installHelper: () -> Void
+    let repair: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             // Same notice as the popover, so the window explains missing data and disabled controls.
             if let banner = model.helperBanner {
-                HelperBannerView(banner: banner, action: installHelper, isDefault: false)
+                HelperBannerView(banner: banner, action: repair, isDefault: false)
                     .padding([.horizontal, .top], 20)
             }
             Group {

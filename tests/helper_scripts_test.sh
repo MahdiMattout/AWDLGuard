@@ -21,6 +21,9 @@ check "bundle has uninstall script"     test -x "$HELPER/uninstall-awdlguard.sh"
 # Issue #40: launchd won't bootstrap a disabled job, so the script must enable it
 # first (the launchctl calls need root, so check their order in the script).
 check "install enables the job before loading it" bash -c "awk '/^launchctl enable/ {e=NR} /^launchctl bootstrap/ {b=NR} END {exit !(e && b && e < b)}' '$HELPER/install-helper.sh'"
+# Issue #55: every running copy has to quit, not just the one that started the uninstall,
+# and only once everything is removed (needs root, so check the script's order).
+check "uninstall quits all copies last" bash -c "awk '/rm -rf \"\\\$APP\"/ {r=NR} /pkill -x AWDLGuard/ {k=NR} END {exit !(r && k && r < k)}' '$HELPER/uninstall-awdlguard.sh'"
 check "bundled daemon reports version"  bash -c "'$HELPER/awdlguardd' --version | grep -Eq '^awdlguardd [0-9]+\.[0-9]+\.[0-9]+$'"
 check "app bundle signature is valid"   codesign --verify --deep --strict "$APP"
 
